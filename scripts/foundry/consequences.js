@@ -1,0 +1,200 @@
+/**
+ * Consequências automáticas, executadas pelo GM responsável quando o puzzle é
+ * resolvido, quando alguém erra ou quando o puzzle bloqueia.
+ * Cada consequência é isolada: se uma falhar, as outras continuam.
+ */
+import { MODULE_ID, log, notify, compat } from "../constants.js";
+import { resolveActor } from "./dnd5e.js";
+import { unlockDocument, relockDocument } from "./locks.js";
+import { escapeHTML } from "../logic/util.js";
+
+let hooks = { emit: null, reset: null };
+export function configureConsequences(h) { hooks = { ...hooks, ...h }; }
+
+const EVENT_LABEL = { success: "resolvido", failure: "erro", lockout: "bloqueio" };
+
+export async function runConsequences(def, event, ctx = {}) {
+  const list = def.consequences?.[event] ?? [];
+  for (const c of list) {
+    const run = async () => {
+      try {
+        await HANDLERS[c.kind]?.(c, def, ctx);
+      } catch (err) {
+        log.error(`Consequência ${c.kind} (${EVENT_LABEL[event]}) falhou`, err);
+        notify("warn", `A consequência “${c.kind}” do puzzle “${def.name}” falhou: ${err.message}`);
+      }
+    };
+    if (c.delay > 0) setTimeout(run, c.delay);
+    else await run();
+  }
+}
+
+/* ------------------------------ alvos ------------------------------ */
+
+function solverActor(ctx) {
+  const user = game.users.get(ctx.userId);
+  if (!user) return null;
+  return resolveActor(user, ctx.actorUuid);
+}
+
+function targetActors(c, ctx) {
+  if (c.target === "party") {
+    const onScene = canvas?.scene?.tokens?.filter(t => t.actor?.hasPlayerOwner && t.actor.type === "character").map(t => t.actor) ?? [];
+    const set = new Set(onScene.length ? onScene : game.users.filter(u => !u.isGM && u.character).map(u => u.character));
+    return [...set];
+  }
+  const a = solverActor(ctx);
+  return a ? [a] : [];
+}
+
+function tokenDocsFor(actors) {
+  const out = [];
+  for (const a of actors) {
+    const t = a.getActiveTokens?.(false, true)?.[0];
+    if (t) out.push(t);
+  }
+  return out;
+}
+
+async function getDoc(uuid, expected) {
+  const doc = await fromUuid(uuid);
+  if (!doc) throw new Error(`não encontrei ${uuid}`);
+  if (expected && !expected.includes(doc.documentName)) throw new Error(`${uuid} é um ${doc.documentName}, esperado ${expected.join("/")}`);
+  return doc;
+}
+
+/* ---------------------------- tratadores ---------------------------- */
+
+const HANDLERS = {
+  async chat(c, def) {
+    const gmIds = game.users.filter(u => u.isGM).map(u => u.id);
+    await ChatMessage.create({
+      content: `<div class="ef-chat">${c.text}</div>`,
+      speaker: { alias: def.title || def.name },
+      whisper: c.gmOnly ? gmIds : []
+    });
+  },
+
+  async door(c) {
+    const wall = await getDoc(c.uuid, ["Wall"]);
+    if (!(wall.door > 0)) throw new Error("a parede não é uma porta");
+    const S = CONST.WALL_DOOR_STATES;
+    const ds = { open: S.OPEN, closed: S.CLOSED, locked: S.LOCKED }[c.doorState];
+    await wall.update({ ds });
+  },
+
+  async unlock(c) {
+    await unlockDocument(c.uuid, {});
+  },
+
+  async lock(c) {
+    await relockDocument(c.uuid);
+  },
+
+  async tile(c) {
+    const tile = await getDoc(c.uuid, ["Tile", "Drawing", "Token", "AmbientLight", "AmbientSound", "Note"]);
+    if (["AmbientLight", "AmbientSound"].includes(tile.documentName)) await tile.update({ hidden: !c.visible });
+    else await tile.update({ hidden: !c.visible });
+  },
+
+  async sound(c) {
+    const AH = compat.AudioHelper;
+    if (!AH?.play) throw new Error("AudioHelper indisponível");
+    await AH.play({ src: c.src, volume: c.volume ?? 0.8, loop: false, autoplay: true }, true);
+  },
+
+  async macro(c, def, ctx) {
+    const macro = await getDoc(c.uuid, ["Macro"]);
+    const actor = solverActor(ctx);
+    await macro.execute({ puzzleId: def.id, puzzle: def.name, userId: ctx.userId ?? null, actor, actorUuid: actor?.uuid ?? null });
+  },
+
+  async trap(c, def, ctx) {
+    const item = await getDoc(c.uuid, ["Item"]);
+    if (!item.actor) throw new Error("o item da armadilha precisa estar num actor (ex.: um NPC “Armadilhas”)");
+    const activities = item.system?.activities;
+    const activity = (c.activity && (activities?.get?.(c.activity) ?? activities?.find?.(a => a.identifier === c.activity || a.name === c.activity)))
+      ?? activities?.contents?.[0] ?? null;
+    const tokens = tokenDocsFor(targetActors(c, ctx));
+    const midi = globalThis.MidiQOL;
+    if (game.modules.get("midi-qol")?.active && activity && typeof midi?.completeActivityUse === "function") {
+      await midi.completeActivityUse(activity, {
+        midiOptions: {
+          targetUuids: tokens.map(t => t.uuid),
+          ignoreUserTargets: true,
+          // Mesmas opções que o próprio MidiQOL usa para efeitos automáticos (overtime).
+          autoRollAttack: true, autoRollDamage: "onHit",
+          fastForwardAttack: true, fastForwardDamage: true,
+          workflowOptions: { targetConfirmation: "none" }
+        }
+      }, { configure: false }, {});
+      return;
+    }
+    // Sem MidiQOL: mira os tokens pelo GM e usa a atividade pelo fluxo normal do dnd5e.
+    try {
+      if (canvas?.tokens?.setTargets) canvas.tokens.setTargets(tokens.map(t => t.id));
+      else {
+        for (const t of game.user.targets) t.setTarget(false, { releaseOthers: false });
+        for (const td of tokens) td.object?.setTarget(true, { releaseOthers: false });
+      }
+    } catch (err) { log.warn("Não consegui mirar os alvos da armadilha", err); }
+    if (activity?.use) await activity.use({}, { configure: false }, {});
+    else if (item.use) await item.use({}, { configure: false }, {});
+    else throw new Error("o item não tem atividade utilizável");
+  },
+
+  async damage(c, def, ctx) {
+    const actors = targetActors(c, ctx);
+    if (!actors.length) throw new Error("nenhum personagem alvo encontrado");
+    for (const actor of actors) {
+      const roll = await new Roll(c.formula).evaluate();
+      await roll.toMessage({ speaker: { alias: def.title || def.name }, flavor: `${escapeHTML(actor.name)} sofre dano (${escapeHTML(c.damageType)})` });
+      if (typeof actor.applyDamage === "function") {
+        await actor.applyDamage([{ value: roll.total, type: c.damageType, properties: new Set() }]);
+      } else {
+        const hp = actor.system?.attributes?.hp;
+        if (hp) await actor.update({ "system.attributes.hp.value": Math.max(0, hp.value - roll.total) });
+      }
+    }
+  },
+
+  async condition(c, def, ctx) {
+    const actors = targetActors(c, ctx);
+    if (!actors.length) throw new Error("nenhum personagem alvo encontrado");
+    const exists = (CONFIG.statusEffects ?? []).some(s => s.id === c.status);
+    if (!exists) throw new Error(`a condição “${c.status}” não existe`);
+    for (const actor of actors) await actor.toggleStatusEffect(c.status, { active: !c.remove });
+  },
+
+  async grant(c, def, ctx) {
+    const item = await getDoc(c.uuid, ["Item"]);
+    const actors = targetActors(c, ctx);
+    if (!actors.length) throw new Error("nenhum personagem para receber o item");
+    for (const actor of actors) {
+      const data = item.toObject();
+      delete data._id;
+      if (data.system && "quantity" in data.system) data.system.quantity = c.quantity ?? 1;
+      foundry.utils.setProperty(data, `flags.${MODULE_ID}.grantedBy`, def.id);
+      await actor.createEmbeddedDocuments("Item", [data]);
+      await ChatMessage.create({ content: `<div class="ef-chat"><strong>${escapeHTML(actor.name)}</strong> recebeu <strong>${escapeHTML(item.name)}</strong>${c.quantity > 1 ? ` ×${c.quantity}` : ""}.</div>`, speaker: { alias: def.title || def.name } });
+    }
+  },
+
+  async journal(c) {
+    const doc = await getDoc(c.uuid, ["JournalEntry", "JournalEntryPage"]);
+    const L = CONST.DOCUMENT_OWNERSHIP_LEVELS;
+    if (doc.documentName === "JournalEntryPage") {
+      if ((doc.ownership?.default ?? -1) < L.OBSERVER) await doc.update({ "ownership.default": L.OBSERVER });
+      const parent = doc.parent;
+      if (parent && (parent.ownership?.default ?? 0) < L.LIMITED) await parent.update({ "ownership.default": L.LIMITED });
+    } else if ((doc.ownership?.default ?? 0) < L.OBSERVER) {
+      await doc.update({ "ownership.default": L.OBSERVER });
+    }
+    try { await unlockDocument(doc.uuid, {}); } catch { /* sem fechadura */ }
+    if (c.show) setTimeout(() => hooks.emit?.("openDocument", { uuid: doc.uuid }), 400);
+  },
+
+  async reset(c, def) {
+    await hooks.reset?.(def.id);
+  }
+};
