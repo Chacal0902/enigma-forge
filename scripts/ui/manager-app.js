@@ -11,6 +11,8 @@ import { lockDocument, removeLock, relockDocument } from "../foundry/locks.js";
 import { EditorApp } from "./editor-app.js";
 import { openPuzzle } from "./puzzle-app.js";
 import { h, icon } from "./dom.js";
+import { prefs } from "./interface.js";
+import { playSfx } from "./sfx.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -59,7 +61,8 @@ export class ManagerApp extends ApplicationV2 {
     if (!game.user.isGM) return notify("warn", "Só o Mestre pode abrir o painel.");
     const existing = foundry.applications.instances?.get?.(`${MODULE_ID}-manager`);
     if (existing) { existing.render({ force: true }); existing.bringToFront?.(); return existing; }
-    const app = new ManagerApp();
+    const p = prefs();
+    const app = new ManagerApp({ position: { width: p.managerWidth, height: p.managerHeight } });
     app.render({ force: true });
     return app;
   }
@@ -84,7 +87,8 @@ export class ManagerApp extends ApplicationV2 {
       h("button", { type: "button", class: "ef-btn ef-btn-primary", dataset: { act: "create" } }, icon("fa-solid fa-plus"), " Novo enigma"),
       h("span", { class: "ef-spacer" }),
       h("button", { type: "button", class: "ef-btn", dataset: { act: "import" }, title: "Importar JSON" }, icon("fa-solid fa-file-import")),
-      h("button", { type: "button", class: "ef-btn", dataset: { act: "export-all" }, title: "Exportar todos" }, icon("fa-solid fa-file-export"))));
+      h("button", { type: "button", class: "ef-btn", dataset: { act: "export-all" }, title: "Exportar todos" }, icon("fa-solid fa-file-export")),
+      h("button", { type: "button", class: "ef-btn", dataset: { act: "interface" }, title: "Personalizar interface (temas, sons, janelas)" }, icon("fa-solid fa-palette"))));
     root.append(h("input", { type: "search", class: "ef-input ef-filter", placeholder: "Filtrar por nome…", value: this.filter }));
 
     const visible = defs.filter(d => !this.filter || String(d.name).toLowerCase().includes(this.filter.toLowerCase()));
@@ -148,6 +152,7 @@ export class ManagerApp extends ApplicationV2 {
     const root = this.element?.querySelector(".ef-manager");
     if (!root) return;
     root.addEventListener("click", ev => this._onClick(ev));
+    root.addEventListener("click", ev => { if (ev.target.closest("button") && prefs().sfxUi) playSfx("click"); }, true);
     const filter = root.querySelector(".ef-filter");
     filter?.addEventListener("input", foundry.utils.debounce(() => { this.filter = filter.value; this.render(); }, 250));
     root.querySelectorAll(".ef-puzzle-row").forEach(row => {
@@ -258,6 +263,7 @@ export class ManagerApp extends ApplicationV2 {
         }
         case "export-all": return compat.saveDataToFile(JSON.stringify(store.listDefinitions(), null, 2), "application/json", "forja-de-enigmas.json");
         case "import": return this._import();
+        case "interface": return globalThis.EnigmaForge?.interface?.();
       }
     } catch (err) {
       log.error(`Ação ${act}`, err);

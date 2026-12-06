@@ -10,6 +10,8 @@ import { store } from "../foundry/store.js";
 import { rpc } from "../foundry/socket.js";
 import { choicesFor } from "../foundry/dnd5e.js";
 import { h, icon } from "./dom.js";
+import { THEMES, SFX_KITS, prefs } from "./interface.js";
+import { playSfx } from "./sfx.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -43,7 +45,8 @@ export class EditorApp extends ApplicationV2 {
     const id = `${MODULE_ID}-editor-${def.id}`;
     const existing = foundry.applications.instances?.get?.(id);
     if (existing) { existing.bringToFront?.(); return existing; }
-    const app = new EditorApp(def, { id });
+    const p = prefs();
+    const app = new EditorApp(def, { id, position: { width: p.editorWidth, height: p.editorHeight } });
     app.render({ force: true });
     return app;
   }
@@ -98,6 +101,7 @@ export class EditorApp extends ApplicationV2 {
     root.addEventListener("change", ev => this._onField(ev));
     root.addEventListener("input", ev => { if (ev.target.matches("input[type=text], textarea")) this._onField(ev, { quiet: true }); });
     root.addEventListener("click", ev => this._onClick(ev));
+    root.addEventListener("click", ev => { if (ev.target.closest("button") && prefs().sfxUi) playSfx("click"); }, true);
     root.querySelectorAll("[data-uuid-drop]").forEach(inp => {
       inp.addEventListener("dragover", e => e.preventDefault());
       inp.addEventListener("drop", e => {
@@ -241,6 +245,8 @@ export class EditorApp extends ApplicationV2 {
       this._input("title", "text", "Título da janela (os jogadores veem)"),
       this._input("prompt", "textarea", "Texto de introdução (aceita HTML e links do Foundry)", { rows: 6 }),
       this._input("image", "file", "Imagem do topo (opcional)"),
+      this._input("theme", "select", "Tema visual deste enigma", { options: [{ value: "", label: "Padrão da mesa" }, ...Object.entries(THEMES).map(([value, t]) => ({ value, label: t.label }))], hint: "Ex.: use Terminal ou Neon num cofre futurista. Jogadores com tema pessoal continuam com o deles." }),
+      this._input("sfxKit", "select", "Sons deste enigma", { options: [{ value: "", label: "Padrão (o do tema)" }, ...Object.entries(SFX_KITS).map(([value, k]) => ({ value, label: k.label }))] }),
       h("p", { class: "ef-muted" }, `ID: ${this.draft.id}. Use @Enigma[${this.draft.id}]{Texto} em journals para criar um botão que abre este enigma.`));
   }
 
@@ -285,7 +291,8 @@ export class EditorApp extends ApplicationV2 {
         return f;
       })(),
       hint.check && hint.check !== "none" ? this._input(`hints.${i}.key`, "text", hint.check === "language" ? "Idioma (ex.: draconic)" : "Chave (ex.: inv, arc, thief, int)", { datalist: this._checkKeyList(hint.check) }) : null,
-      hint.check && !["none", "language"].includes(hint.check) ? this._input(`hints.${i}.dc`, "number", "CD", { min: 1, max: 40 }) : null));
+      hint.check && !["none", "language"].includes(hint.check) ? this._input(`hints.${i}.dc`, "number", "CD", { min: 1, max: 40 }) : null,
+      this._input(`hints.${i}.afterFails`, "number", "Liberar sozinha depois de quantos erros (0 = nunca)", { min: 0, max: 99 })));
     const ins = this.draft.inscriptions.map((x, i) => h("div", { class: "ef-list-row" },
       h("div", { class: "ef-list-head" }, h("strong", {}, `Inscrição ${i + 1}`), h("button", { type: "button", class: "ef-btn ef-btn-small", dataset: { act: "del", list: "inscriptions", index: i } }, icon("fa-solid fa-trash"))),
       this._input(`inscriptions.${i}.language`, "text", "Idioma necessário (ex.: draconic, elvish)", { datalist: choicesFor("language") }),

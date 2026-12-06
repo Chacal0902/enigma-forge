@@ -1,0 +1,13 @@
+# Histórico de versões
+
+## v1.1.0 — Polimento: sons, temas e interface
+
+- **Efeitos sonoros** em todas as interações: teclas, alavancas, discos, blocos, peças, cartas, gazuas, selo, poeira, pistas, acerto, erro, bloqueio, porta trancada, abrir/fechar janela e tique-taque nos últimos 10 segundos. Quatro kits sintetizados pelo próprio módulo (Mecânico, Arcano, Digital, Suave). O Mestre pode trocar qualquer um dos 20 eventos por um arquivo próprio.
+- **11 temas visuais** para toda a interface (janelas, puzzles, fechaduras em fichas e links em journals): Forja, Arcano, Pergaminho, Floresta élfica, Infernal, Glacial, Abissal, Steampunk, Neon, Terminal e Sombrio. Tema e sons também podem ser escolhidos **por enigma**.
+- **Nova janela "Personalizar interface"** com pré-visualização ao vivo: cores de destaque e de brilho, fonte, tamanho (70–150%), cantos, opacidade, textura de fundo, brilhos, animações, tamanho das janelas, modo compacto, avisos, contador de tentativas, barra do Mestre, tremer/brilhar e sons. Padrão da mesa (Mestre) + preferências pessoais de cada jogador, com opção de travar. CSS extra e exportar/importar preferências.
+- **Pistas automáticas**: uma pista pode se liberar sozinha depois de N erros.
+- Novos atalho de teclado e itens na API: `EnigmaForge.interface()`, `prefs()`, `sound(evento)`, `sounds()`.
+
+## v1.0.0
+
+- Primeira versão: 18 tipos de enigma, fechaduras em portas/itens/actors/journals, consequências automáticas (inclusive armadilhas pelo MidiQOL) e revelações interativas.

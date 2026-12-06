@@ -6,6 +6,8 @@ import { rpc } from "../foundry/socket.js";
 import { RENDERERS } from "./renderers.js";
 import { h, icon } from "./dom.js";
 import { FAMILIES } from "../logic/registry.js";
+import { prefs, applyThemeTo, effectiveTheme, themeKit, shouldNotify } from "./interface.js";
+import { playSfx, soundForOp } from "./sfx.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -45,7 +47,7 @@ export class PuzzleApp extends ApplicationV2 {
   };
 
   constructor(data, options = {}) {
-    super({ id: `${MODULE_ID}-puzzle-${data.definition.id}`, ...options });
+    super({ id: `${MODULE_ID}-puzzle-${data.definition.id}`, position: { width: prefs().puzzleWidth, height: "auto" }, ...options });
     this.data = data;
     this.board = null;
     this._ticker = null;
@@ -54,6 +56,12 @@ export class PuzzleApp extends ApplicationV2 {
   }
 
   get puzzleId() { return this.data.definition.id; }
+
+  /** Toca um som com o kit deste enigma (ou o do tema). */
+  sfx(event, opts = {}) {
+    const d = this.data.definition;
+    playSfx(event, { kit: d.sfxKit || undefined, themeKit: themeKit(effectiveTheme(d.theme)), ...opts });
+  }
   get title() { return this.data.definition.title || "Enigma"; }
 
   setData(data) {
@@ -94,6 +102,7 @@ export class PuzzleApp extends ApplicationV2 {
 
   _onRender(context, options) {
     super._onRender?.(context, options);
+    applyThemeTo(this.element, this.data.definition.theme);
     this.board?.destroy?.();
     this.board = null;
     const el = this.element?.querySelector(".ef-board");
@@ -113,7 +122,10 @@ export class PuzzleApp extends ApplicationV2 {
       }
     }
     this._refreshChrome();
-    if (!this._ticker) this._ticker = setInterval(() => this._tick(), 500);
+    if (!this._ticker) this._ticker = setInterval(() => this._tick(), 250);
+    this.element?.querySelectorAll(".ef-board input[type=text]").forEach(inp => inp.addEventListener("keydown", ev => {
+      if (ev.key.length === 1 || ev.key === "Backspace") { if (prefs().sfxTyping) this.sfx("type"); }
+    }));
   }
 
   async _preClose(options) {
@@ -122,18 +134,20 @@ export class PuzzleApp extends ApplicationV2 {
     this.board = null;
     if (this._ticker) clearInterval(this._ticker);
     this._ticker = null;
+    if (OPEN_APPS.get(this.puzzleId) === this) this.sfx("close");
     OPEN_APPS.delete(this.puzzleId);
   }
 
   async send(action, { quiet = false } = {}) {
     const s = this.data.session;
     if (s.solved || s.lockedOut) return null;
+    if (action?.op && !(action.op === "submit" && action.text !== undefined)) this.sfx(soundForOp(action.op));
     try {
       const res = await rpc.request("act", { puzzleId: this.puzzleId, action, actorUuid: pickActorUuid() });
-      if (res?.notice) notify("info", res.notice);
+      if (res?.notice && shouldNotify("info")) notify("info", res.notice);
       return res;
     } catch (err) {
-      if (!quiet) notify("warn", err.message);
+      if (!quiet) { this.sfx("locked"); notify("warn", err.message); }
       return null;
     }
   }
@@ -141,6 +155,8 @@ export class PuzzleApp extends ApplicationV2 {
   updateSession(session) {
     if (!session || typeof session.rev !== "number") return;
     if (session.rev < (this.data.session?.rev ?? -1)) return; // mensagem atrasada
+    const before = this.data.session?.hints?.length ?? 0;
+    if ((session.hints?.length ?? 0) > before) this.sfx("hint");
     this.data.session = session;
     this._receivedAt = Date.now();
     try { this.board?.update?.(session); } catch (err) { log.error("Falha ao atualizar o puzzle", err); }
@@ -153,7 +169,9 @@ export class PuzzleApp extends ApplicationV2 {
     if (!el) return;
     el.classList.remove("ef-flash-solved", "ef-flash-failed");
     void el.offsetWidth; // reinicia a animação
-    el.classList.add(outcome === "solved" ? "ef-flash-solved" : "ef-flash-failed");
+    const p = prefs();
+    if (outcome === "solved" ? p.flashOnSolve : p.shakeOnFail) el.classList.add(outcome === "solved" ? "ef-flash-solved" : "ef-flash-failed");
+    this.sfx(outcome === "solved" ? "success" : outcome === "lockout" ? "lockout" : "error");
     this._refreshChrome();
   }
 
@@ -170,6 +188,8 @@ export class PuzzleApp extends ApplicationV2 {
       const sec = Math.ceil(rem / 1000);
       st.textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
       st.classList.toggle("urgent", sec <= 15);
+      if (sec > 0 && sec <= 10 && sec !== this._lastTick && !s.solved && !s.lockedOut && prefs().sfxTimer) this.sfx("tick");
+      this._lastTick = sec;
     }
     const cd = this._remaining(s.cooldownMs);
     const cdEl = this.element?.querySelector(".ef-cooldown");
@@ -193,8 +213,8 @@ export class PuzzleApp extends ApplicationV2 {
       const parts = [];
       if (s.solved) parts.push(h("span", { class: "ef-badge ok" }, icon("fa-solid fa-lock-open"), " Resolvido"));
       else if (s.lockedOut) parts.push(h("span", { class: "ef-badge bad" }, icon("fa-solid fa-ban"), " Bloqueado"));
-      if (s.maxAttempts > 0) parts.push(h("span", { class: "ef-badge" }, `Tentativas: ${s.attempts}/${s.maxAttempts}`));
-      else if (s.attempts > 0) parts.push(h("span", { class: "ef-badge" }, `Erros: ${s.attempts}`));
+      if (s.maxAttempts > 0) parts.push(h("span", { class: "ef-badge ef-attempts" }, `Tentativas: ${s.attempts}/${s.maxAttempts}`));
+      else if (s.attempts > 0) parts.push(h("span", { class: "ef-badge ef-attempts" }, `Erros: ${s.attempts}`));
       if (s.remainingMs !== null && !s.solved && !s.lockedOut) parts.push(h("span", { class: "ef-badge" }, icon("fa-solid fa-hourglass-half"), " ", h("span", { class: "ef-timer" }, "")));
       if (this._remaining(s.cooldownMs) > 0) parts.push(h("span", { class: "ef-badge ef-cooldown" }, ""));
       const needsSubmit = !d.rules.autoCheck && ["dials", "switches", "sliding", "arrange", "lasers", "scales", "pipes", "latin"].includes(d.type);
@@ -211,9 +231,10 @@ export class PuzzleApp extends ApplicationV2 {
       const rows = d.hints.map((hint, i) => {
         if (revealed.has(i)) return h("li", { class: "ef-hint revealed" }, icon("fa-solid fa-lightbulb"), " ", revealed.get(i));
         if (s.solved) return null;
-        const label = hint.check === "none" ? "Pedir uma pista"
+        const auto = hint.afterFails > 0 ? ` · libera sozinha após ${hint.afterFails} erro${hint.afterFails > 1 ? "s" : ""}` : "";
+        const label = (hint.check === "none" ? "Pedir uma pista"
           : hint.check === "language" ? `${CHECK_LABEL.language}: ${checkName("language", hint.key)}`
-          : `${CHECK_LABEL[hint.check]}: ${checkName(hint.check, hint.key)} (CD ${hint.dc})`;
+          : `${CHECK_LABEL[hint.check]}: ${checkName(hint.check, hint.key)} (CD ${hint.dc})`) + auto;
         const row = h("li", { class: "ef-hint" },
           h("button", { type: "button", class: "ef-btn ef-btn-small", onclick: ev => { ev.preventDefault(); this.requestHint(i); } }, icon("fa-solid fa-magnifying-glass"), " ", label));
         if (game.user.isGM) row.append(h("button", { type: "button", class: "ef-btn ef-btn-small", title: "Revelar para todos sem teste", onclick: ev => { ev.preventDefault(); this.gm("gm.revealHint", { index: i }); } }, icon("fa-solid fa-eye")));
@@ -239,7 +260,7 @@ export class PuzzleApp extends ApplicationV2 {
     try {
       const res = await rpc.request("hint", { puzzleId: this.puzzleId, index, actorUuid: pickActorUuid() });
       if (res?.notice) notify("info", res.notice);
-      else if (res && !res.revealed) notify("info", `O teste não foi suficiente${res.total !== null && res.total !== undefined ? ` (${res.total})` : ""}.`);
+      else if (res && !res.revealed && shouldNotify("info")) notify("info", `O teste não foi suficiente${res.total !== null && res.total !== undefined ? ` (${res.total})` : ""}.`);
     } catch (err) {
       notify("warn", err.message);
     }
@@ -280,6 +301,7 @@ export async function openPuzzle(puzzleId, { source = null } = {}) {
       app = new PuzzleApp(data);
       OPEN_APPS.set(puzzleId, app);
       await app.render({ force: true });
+      app.sfx("open");
     }
     return app;
   } catch (err) {
@@ -303,10 +325,10 @@ export function registerClientEvents() {
       failed: "Não foi dessa vez…",
       lockout: data.reason === "timeout" ? "O tempo acabou. O enigma se fechou." : "O enigma se fechou. Não há mais tentativas."
     }[data.outcome];
-    if (msg) notify(data.outcome === "solved" ? "info" : "warn", msg);
+    if (msg && shouldNotify(data.outcome === "failed" ? "info" : "important")) notify(data.outcome === "solved" ? "info" : "warn", msg);
     if (data.outcome === "solved" && app?.data) {
       const closeLater = app.data.definition?.rules?.closeOnSolve;
-      if (closeLater) setTimeout(() => app.close(), 2500);
+      if (closeLater) setTimeout(() => app.close(), Math.max(500, (Number(prefs().autoCloseDelay) || 2.5) * 1000));
     }
   });
   rpc.on("show", data => { if (data?.puzzleId) openPuzzle(data.puzzleId); });

@@ -14,6 +14,9 @@ import { registerLockHooks, unlockTargets, lockDocument, unlockDocument, relockD
 import { openPuzzle, registerClientEvents } from "./ui/puzzle-app.js";
 import { ManagerApp, newDraft } from "./ui/manager-app.js";
 import { EditorApp } from "./ui/editor-app.js";
+import { InterfaceApp, InterfaceMenu } from "./ui/interface-app.js";
+import { registerInterfaceSettings, applyInterface, prefs } from "./ui/interface.js";
+import { playSfx, SFX_EVENTS } from "./ui/sfx.js";
 
 let engine = null;
 
@@ -124,6 +127,11 @@ function registerSettings() {
       return true;
     }
   });
+  game.keybindings.register(MODULE_ID, "openInterface", {
+    name: "Personalizar interface da Forja de Enigmas",
+    editable: [],
+    onDown: () => { InterfaceApp.show(); return true; }
+  });
   game.keybindings.register(MODULE_ID, "openManager", {
     name: "Abrir o painel de enigmas (Mestre)",
     editable: [],
@@ -194,6 +202,11 @@ function buildApi() {
     get: id => { gmOnly(); return store.getDefinition(id); },
     open: (id, opts) => openPuzzle(id, opts),
     manager: () => ManagerApp.show(),
+    interface: () => InterfaceApp.show(),
+    prefs: () => prefs(),
+    applyInterface: () => applyInterface(),
+    sound: (event, opts) => playSfx(event, { force: true, ...opts }),
+    sounds: () => ({ ...SFX_EVENTS }),
     edit: id => { gmOnly(); const d = store.getDefinition(id); if (!d) throw new Error("Puzzle não encontrado."); return EditorApp.openFor(d); },
     async create(data) {
       gmOnly();
@@ -225,6 +238,8 @@ function buildApi() {
 Hooks.once("init", () => {
   try {
     registerSettings();
+    registerInterfaceSettings(InterfaceMenu);
+    applyInterface();
     registerEnricher();
     registerSceneControl();
     log.info("Inicializado");
@@ -237,7 +252,8 @@ Hooks.once("ready", async () => {
   rpc.init();
   registerClientEvents();
   registerHandlers();
-  registerLockHooks((id, opts) => openPuzzle(id, opts));
+  registerLockHooks((id, opts) => { playSfx("locked"); return openPuzzle(id, opts); });
+  applyInterface();
   configureConsequences({
     emit: (name, data) => rpc.emit(name, data),
     reset: id => requireEngine().reset(id)

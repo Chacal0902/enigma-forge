@@ -263,6 +263,14 @@ export class PuzzleEngine {
         if (def.rules.cooldown > 0) s.cooldownUntil = t + def.rules.cooldown * 1000;
         const locked = def.rules.maxAttempts > 0 && s.attempts >= def.rules.maxAttempts;
         if (locked) s.lockedOut = true;
+        // Pistas que se liberam sozinhas depois de N erros.
+        def.hints.forEach((hint, i) => {
+          if (hint.afterFails > 0 && s.attempts >= hint.afterFails && !s.hints.includes(i)) {
+            s.hints.push(i);
+            this._log(s, ctx, `hint:${i}`);
+          }
+        });
+        if (locked) { /* bloqueado */ }
         else if (def.rules.resetOnFailure) {
           const fresh = type.init(def, makeRng(randomSeed()));
           s.state = fresh.state;

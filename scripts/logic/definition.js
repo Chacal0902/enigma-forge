@@ -68,7 +68,8 @@ export function normalizeHint(raw, i) {
     text: str(raw.text, { max: 1000 }).trim(),
     check: oneOf(raw.check, CHECK_KINDS, "none"),
     key: str(raw.key, { max: 40 }).trim(),
-    dc: int(raw.dc, { min: 1, max: 40, def: 15 })
+    dc: int(raw.dc, { min: 1, max: 40, def: 15 }),
+    afterFails: int(raw.afterFails, { min: 0, max: 99, def: 0 })
   };
   if (!h.text) throw new ValidationError(`Pista ${i + 1}: o texto está vazio.`);
   if (h.check !== "none" && !h.key) throw new ValidationError(`Pista ${i + 1}: informe a perícia/ferramenta/atributo/idioma.`);
@@ -103,6 +104,8 @@ export function normalizeDefinition(raw, { rng = null } = {}) {
     title: str(raw.title, { max: 160 }).trim(),
     prompt: str(raw.prompt, { max: 20000 }),
     image: str(raw.image, { max: 500 }).trim(),
+    theme: str(raw.theme, { max: 40 }).replace(/[^a-z0-9_-]/gi, ""),
+    sfxKit: str(raw.sfxKit, { max: 40 }).replace(/[^a-z0-9_-]/gi, ""),
     config: isPlainObject(raw.config) ? clone(raw.config) : {},
     secret: isPlainObject(raw.secret) ? clone(raw.secret) : {},
     rules: {},
@@ -167,6 +170,8 @@ export function publicDefinition(def) {
     title: def.title || def.name,
     prompt: def.prompt,
     image: def.image,
+    theme: def.theme ?? "",
+    sfxKit: def.sfxKit ?? "",
     view: type.view(def),
     rules: {
       maxAttempts: def.rules.maxAttempts,
@@ -175,6 +180,6 @@ export function publicDefinition(def) {
       scope: def.rules.scope,
       closeOnSolve: def.rules.closeOnSolve
     },
-    hints: def.hints.map(h => ({ check: h.check, key: h.key, dc: h.dc }))
+    hints: def.hints.map(h => ({ check: h.check, key: h.key, dc: h.dc, afterFails: h.afterFails ?? 0 }))
   };
 }

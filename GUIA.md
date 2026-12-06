@@ -29,9 +29,11 @@ Todos os tipos podem ser usados em qualquer família: um selo pode trancar uma p
 
 - **Botão na barra de cena** (ferramentas de token): ícone de masmorra, abre o **Painel de enigmas**.
 - **Configurações do módulo → Painel de enigmas**.
+- **Configurações do módulo → Personalizar interface** (todos os usuários): temas, cores, fonte, tamanho, janelas, avisos e sons. Também tem um botão de paleta no painel do Mestre.
 - **Atalhos de teclado** (sem tecla definida por padrão, configure em *Controles*):
   - *Interagir com porta trancada próxima*: abre o enigma da porta mais próxima do seu token.
   - *Abrir o painel de enigmas* (só Mestre).
+  - *Personalizar interface da Forja de Enigmas*.
 
 ### Configurações
 
@@ -39,6 +41,21 @@ Todos os tipos podem ser usados em qualquer família: um selo pode trancar uma p
 |---|---|
 | O Mestre ignora as fechaduras | O Mestre abre fichas e usa itens trancados normalmente. Shift + clique numa porta trancada abre o enigma para testar. |
 | Alcance do atalho de porta | Distância máxima, em quadrados, para o atalho achar uma porta. |
+| Efeitos sonoros dos enigmas | Liga ou desliga os sons só para você. |
+
+### Personalizar interface (novo na v1.1)
+
+Abre uma janela com pré-visualização ao vivo e cinco abas. O Mestre escolhe no topo se está editando o **padrão da mesa** (vale para todos) ou **só para mim**. Os jogadores editam só as próprias preferências, se o Mestre permitir.
+
+| Aba | O que dá para mudar |
+|---|---|
+| Aparência | 11 temas (Forja, Arcano, Pergaminho, Floresta élfica, Infernal, Glacial, Abissal, Steampunk, Neon, Terminal, Sombrio), cor de destaque e cor de brilho próprias, fonte, tamanho da interface (70% a 150%), arredondamento dos cantos, opacidade do fundo, textura de fundo (grade, pontilhado, linhas de varredura, diagonais, vinheta), brilhos, animações e tema na barra de título. |
+| Janelas | Largura da janela do enigma, altura da imagem de capa, modo compacto e tamanho do painel e do editor. |
+| Comportamento | Quais avisos aparecem (todos, só importantes, nenhum), contador de tentativas, categoria do enigma, barra do Mestre, tremer ao errar, brilhar ao resolver e espera para fechar sozinho. |
+| Sons | Liga/desliga, volume, kit de sons (Mecânico, Arcano, Digital, Suave ou o do tema), sons no painel/editor, som de digitação e tique-taque final. Cada um dos 20 eventos tem um botão para ouvir. O Mestre pode trocar qualquer evento por um arquivo de áudio próprio. |
+| Avançado (só Mestre, padrão da mesa) | Deixar ou não os jogadores personalizarem a interface e escolherem o próprio tema, CSS extra para a mesa e exportar/importar as preferências. |
+
+Os sons são gerados pelo próprio módulo (sem arquivos de terceiros) e respeitam o volume de interface do Foundry. Cada interação toca um som: teclas, alavancas, discos, blocos, peças, cartas, gazuas, golpes no selo, poeira, pistas, acerto, erro, bloqueio, porta trancada, abrir e fechar a janela e os últimos 10 segundos do relógio.
 
 ---
 
@@ -66,6 +83,7 @@ Toda gravação passa pela mesma validação. Se algo estiver errado, aparece um
 - **Título:** aparece na janela dos jogadores.
 - **Texto de introdução:** aceita HTML e links do Foundry (`@UUID[...]`).
 - **Imagem do topo.**
+- **Tema visual deste enigma** e **Sons deste enigma** (v1.1): por exemplo, um cofre com tema Terminal e sons Digitais numa aventura de fantasia. Jogadores que escolheram um tema pessoal continuam vendo o deles.
 
 ### Aba Puzzle
 Campos específicos de cada tipo (veja a seção 6).
@@ -87,6 +105,7 @@ Campos específicos de cada tipo (veja a seção 6).
 - **Livre:** qualquer um pede e ela aparece.
 - **Perícia** (ex.: `inv`, `arc`, `prc`), **Ferramenta** (ex.: `thief`) ou **Atributo** (ex.: `int`) com uma **CD**. O teste é rolado **pelo Mestre, na ficha do personagem** do jogador (token selecionado ou personagem do usuário), e aparece no chat. Cada personagem tenta cada pista uma vez.
 - **Idioma:** a pista aparece se alguém do grupo conhece o idioma (ex.: `draconic`).
+- **Liberar sozinha depois de N erros** (v1.1): vale junto com qualquer um dos jeitos acima. Com 3, por exemplo, a pista aparece para todos no terceiro erro.
 
 **Inscrições** são textos ligados a um idioma. Só quem tem um personagem que conhece o idioma recebe o texto. Os outros veem "uma escrita que ninguém do seu grupo consegue ler". O texto nem chega ao computador de quem não conhece o idioma.
 
@@ -182,6 +201,10 @@ await EnigmaForge.reset(id);
 await EnigmaForge.solve(id);               // resolve e roda as consequências
 await EnigmaForge.removeLock(uuid);
 EnigmaForge.manager(); EnigmaForge.edit(id);
+// Interface e sons (v1.1):
+EnigmaForge.interface();                   // abre "Personalizar interface"
+EnigmaForge.prefs();                       // preferências em uso por este usuário
+EnigmaForge.sound("success");              // toca um som (veja EnigmaForge.sounds())
 ```
 O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está pronta.
 
@@ -207,8 +230,8 @@ O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está p
 ## 9. O que foi e o que não foi testado
 
 **Testado:**
-- 14 testes automáticos da lógica (Node): os 18 tipos, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas, idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
-- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Nenhum erro de JavaScript.
+- 15 testes automáticos da lógica (Node): os 18 tipos, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas (inclusive as que se liberam depois de N erros), idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
+- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Na v1.1 também: os 11 temas (mesa, pessoal e por enigma), pré-visualização ao vivo, salvar e travar preferências, e os 20 sons tocando sem erro. Nenhum erro de JavaScript.
 
 **Não testado (não havia um Foundry instalado):**
 - Rodar dentro do Foundry v14 de verdade, com dnd5e 6.1 e MidiQOL 14.7.
@@ -216,5 +239,6 @@ O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está p
 - Armadilha pelo MidiQOL (`completeActivityUse` com as mesmas opções que o próprio Midi usa), rolagens de perícia na ficha, idiomas, dano e condições.
 - Sincronização entre dois computadores pelo socket.
 - Arrastar e soltar, seletor de arquivos e botão na barra de cena.
+- Como a barra de título das janelas fica com o tema no Foundry real (o visual nativo pode variar).
 
 Sugestão de primeiro teste: crie um **Teclado** com código 1234, tranque uma porta, entre com um jogador numa segunda aba e clique na porta.
