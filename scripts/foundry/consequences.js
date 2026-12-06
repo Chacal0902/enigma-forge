@@ -170,7 +170,14 @@ const HANDLERS = {
     const item = await getDoc(c.uuid, ["Item"]);
     const actors = targetActors(c, ctx);
     if (!actors.length) throw new Error("nenhum personagem para receber o item");
+    const ip = itemPiles();
     for (const actor of actors) {
+      if (ip?.addItems) {
+        // Com Item Piles, itens iguais se empilham em vez de duplicar.
+        await ip.addItems(actor, [{ item: item.toObject(), quantity: c.quantity ?? 1 }]);
+        await ChatMessage.create({ content: `<div class="ef-chat"><strong>${escapeHTML(actor.name)}</strong> recebeu <strong>${escapeHTML(item.name)}</strong>${c.quantity > 1 ? ` ×${c.quantity}` : ""}.</div>`, speaker: { alias: def.title || def.name } });
+        continue;
+      }
       const data = item.toObject();
       delete data._id;
       if (data.system && "quantity" in data.system) data.system.quantity = c.quantity ?? 1;
@@ -196,5 +203,104 @@ const HANDLERS = {
 
   async reset(c, def) {
     await hooks.reset?.(def.id);
+  },
+
+  /* ------------------------- integrações (v1.2) ------------------------- */
+
+  async currency(c, def, ctx) {
+    const actors = targetActors(c, ctx);
+    if (!actors.length) throw new Error("nenhum personagem alvo encontrado");
+    const ip = itemPiles();
+    for (const actor of actors) {
+      if (ip?.addCurrencies && ip?.removeCurrencies) {
+        if (c.remove) await ip.removeCurrencies(actor, c.currency);
+        else await ip.addCurrencies(actor, c.currency);
+      } else {
+        const known = CONFIG.DND5E?.currencies ?? {};
+        const update = {};
+        for (const [, qty, key] of c.currency.matchAll(/(\d+)\s*([a-z][a-z0-9_-]*)/g)) {
+          if (!(key in known) && !(key in (actor.system?.currency ?? {}))) throw new Error(`a moeda “${key}” não existe (use ${Object.keys(known).join(", ")})`);
+          const cur = Number(foundry.utils.getProperty(actor, `system.currency.${key}`)) || 0;
+          update[`system.currency.${key}`] = Math.max(0, cur + (c.remove ? -1 : 1) * Number(qty));
+        }
+        await actor.update(update);
+      }
+      await ChatMessage.create({ content: `<div class="ef-chat"><strong>${escapeHTML(actor.name)}</strong> ${c.remove ? "perdeu" : "recebeu"} <strong>${escapeHTML(c.currency)}</strong>.</div>`, speaker: { alias: def.title || def.name } });
+    }
+  },
+
+  async pile(c, def, ctx) {
+    const ip = itemPiles();
+    if (!ip) throw new Error("o módulo Item Piles não está ativo");
+    const doc = await getDoc(c.uuid, ["Actor", "Token"]);
+    const target = doc;
+    switch (c.pileAction) {
+      case "unlock": return ip.unlockItemPile(target);
+      case "lock": return ip.lockItemPile(target);
+      case "open": return ip.openItemPile(target);
+      case "close": return ip.closeItemPile(target);
+      case "addItem": {
+        const item = await getDoc(c.itemUuid, ["Item"]);
+        return ip.addItems(target, [{ item: item.toObject(), quantity: c.quantity ?? 1 }]);
+      }
+      case "addCurrency": return ip.addCurrencies(target, c.currency);
+      case "openFor": {
+        // Abre a janela da pilha para quem resolveu.
+        await unlockDocument(doc.uuid, {}).catch(() => {});
+        return hooks.emit?.("openPile", { uuid: doc.uuid, userId: ctx.userId ?? null });
+      }
+    }
+  },
+
+  async alcohol(c, def, ctx) {
+    const actors = targetActors(c, ctx);
+    if (!actors.length) throw new Error("nenhum personagem alvo encontrado");
+    const api = game.modules.get("dnd5e-alcohol");
+    if (!api?.active) throw new Error("o módulo Alcohol system não está ativo");
+    const fns = api.api ?? {};
+    for (const actor of actors) {
+      // As funções do módulo aceitam token ou actor. Sem elas, mexe direto no flag do módulo.
+      const cur = Number(actor.getFlag("dnd5e-alcohol", "inebriation")) || 0;
+      if (c.alcoholMode === "reset") {
+        if (typeof fns.reset_inebriation_macro === "function") await fns.reset_inebriation_macro(actor);
+        else await actor.setFlag("dnd5e-alcohol", "inebriation", 0);
+      } else if (c.alcoholMode === "remove") {
+        if (typeof fns.decrease_inebriation_macro === "function") await fns.decrease_inebriation_macro(actor, c.points);
+        else await actor.setFlag("dnd5e-alcohol", "inebriation", Math.max(0, cur - c.points));
+      } else if (typeof fns.increase_inebriation_macro === "function") await fns.increase_inebriation_macro(actor, c.points);
+      else await actor.setFlag("dnd5e-alcohol", "inebriation", cur + c.points);
+    }
+  },
+
+  async counter(c, def, ctx) {
+    const mod = game.modules.get("custom-dnd5e");
+    const api = mod?.api?.counters;
+    if (!mod?.active || !api) throw new Error("o módulo Custom D&D 5e não está ativo");
+    const actors = targetActors(c, ctx);
+    if (!actors.length) throw new Error("nenhum personagem alvo encontrado");
+    const key = `counters.${c.counterKey}`;
+    for (const actor of actors) {
+      let type = null;
+      try { type = api.getCounters?.(actor, key)?.type ?? null; } catch { type = null; }
+      const n = Math.abs(c.amount ?? 1);
+      const call = (name, ...args) => {
+        if (typeof api[name] !== "function") throw new Error(`a função ${name} não existe nesta versão do Custom D&D 5e`);
+        return api[name](actor, key, ...args);
+      };
+      switch (c.counterMode) {
+        case "check": await call("checkCheckbox"); break;
+        case "uncheck": await call("uncheckCheckbox"); break;
+        case "toggle": await call("toggleCheckbox"); break;
+        case "reset": await call("resetCounter"); break;
+        case "set": await call(type === "fraction" ? "setFraction" : "setNumber", c.amount ?? 0); break;
+        case "sub": await call(type === "fraction" ? "decreaseFraction" : "decreaseNumber", n); break;
+        default: await call(type === "fraction" ? "increaseFraction" : "increaseNumber", n);
+      }
+    }
   }
 };
+
+/** API do Item Piles, se o módulo estiver ativo. */
+function itemPiles() {
+  return game.modules.get("item-piles")?.active ? game.itempiles?.API ?? null : null;
+}

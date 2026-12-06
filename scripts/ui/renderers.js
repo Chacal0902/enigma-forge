@@ -8,6 +8,7 @@
 import { h, s, icon } from "./dom.js";
 import { parseLaserGrid, simulateLasers, pipesPowered } from "../logic/types-engine.js";
 import { RUNES } from "../logic/types-lock.js";
+import { TECH_RENDERERS } from "./renderers-tech.js";
 
 /** Renderizador que redesenha tudo a cada atualização (para puzzles pequenos). */
 const simple = render => (el, ctx) => {
@@ -520,4 +521,4 @@ const lockpick = (el, ctx) => {
   };
 };
 
-export const RENDERERS = { keypad, password, choice, cipher, dials, switches, sequence, sliding, arrange, lasers, scales, pipes, latin, seal, dust, trace, runematch, lockpick };
+export const RENDERERS = { keypad, password, choice, cipher, dials, switches, sequence, sliding, arrange, lasers, scales, pipes, latin, seal, dust, trace, runematch, lockpick, ...TECH_RENDERERS };

@@ -24,6 +24,7 @@ export function newDraft(typeId) {
     type: typeId,
     name: type.label,
     title: "",
+    theme: type.theme ?? "",
     prompt: "",
     image: "",
     config: base.config,
@@ -117,7 +118,10 @@ export class ManagerApp extends ApplicationV2 {
       list.append(row);
     }
     root.append(list);
-    root.append(h("p", { class: "ef-muted ef-footnote" }, "Dica: arraste um item, actor, journal ou página da barra lateral para cima de um enigma para trancá-lo. Para portas, selecione as portas na camada de paredes e use o botão nos detalhes."));
+    const INTEG = [["item-piles", "Item Piles"], ["dnd5e-alcohol", "Alcohol system"], ["custom-dnd5e", "Custom D&D 5e"], ["midi-qol", "MidiQOL"]];
+    root.append(h("div", { class: "ef-integrations" }, h("span", { class: "ef-muted" }, icon("fa-solid fa-plug"), " Integrações: "),
+      INTEG.map(([id, label]) => h("span", { class: ["ef-badge", game.modules.get(id)?.active ? "ok" : "off"], title: game.modules.get(id)?.active ? "Ativo" : "Não instalado ou inativo" }, label))));
+    root.append(h("p", { class: "ef-muted ef-footnote" }, "Dica: arraste um item, actor (inclusive pilhas do Item Piles), journal ou página da barra lateral para cima de um enigma para trancá-lo. Para portas, selecione as portas na camada de paredes e use o botão nos detalhes."));
     return root;
   }
 

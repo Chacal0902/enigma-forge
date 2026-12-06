@@ -31,7 +31,9 @@ const FIELD_LABELS = {
   text: "Texto", gmOnly: "Só para o Mestre", uuid: "UUID (arraste o documento aqui)", doorState: "Estado da porta",
   visible: "Visível", src: "Arquivo de som", volume: "Volume (0 a 1)", activity: "Atividade (id ou nome, opcional)",
   target: "Quem", formula: "Fórmula", damageType: "Tipo de dano", status: "Condição (id)", remove: "Remover em vez de aplicar",
-  quantity: "Quantidade", show: "Abrir para os jogadores"
+  quantity: "Quantidade", show: "Abrir para os jogadores",
+  currency: "Moedas (ex.: 10gp 5sp)", pileAction: "O que fazer com a pilha", itemUuid: "Item para colocar na pilha (arraste aqui)",
+  alcoholMode: "O que fazer", points: "Pontos de embriaguez", counterKey: "Chave do contador", counterMode: "Operação", amount: "Valor"
 };
 
 export class EditorApp extends ApplicationV2 {
@@ -320,12 +322,27 @@ export class EditorApp extends ApplicationV2 {
       case "damageType": return this._input(path, "text", FIELD_LABELS.damageType, { datalist: choicesFor("damageType") });
       case "status": return this._input(path, "text", FIELD_LABELS.status, { datalist: choicesFor("status") });
       case "quantity": return this._input(path, "number", FIELD_LABELS.quantity, { min: 1, max: 999 });
+      case "currency": return this._input(path, "text", FIELD_LABELS.currency, { hint: `Moedas deste mundo: ${choicesFor("currency").map(c => c.value).join(", ") || "pp, gp, ep, sp, cp"}. Com Item Piles, ele cuida do troco e das moedas personalizadas.` });
+      case "pileAction": return this._input(path, "select", FIELD_LABELS.pileAction, { options: [
+        { value: "unlock", label: "Destrancar a pilha" }, { value: "lock", label: "Trancar a pilha" },
+        { value: "open", label: "Abrir (baú/recipiente)" }, { value: "close", label: "Fechar (baú/recipiente)" },
+        { value: "addItem", label: "Colocar um item na pilha" }, { value: "addCurrency", label: "Colocar moedas na pilha" },
+        { value: "openFor", label: "Abrir a janela da pilha para quem resolveu" }] });
+      case "itemUuid": return this._input(path, "text", FIELD_LABELS.itemUuid, { uuid: true });
+      case "alcoholMode": return this._input(path, "select", FIELD_LABELS.alcoholMode, { options: [
+        { value: "add", label: "Aumentar embriaguez" }, { value: "remove", label: "Diminuir embriaguez" }, { value: "reset", label: "Deixar sóbrio" }] });
+      case "points": return this._input(path, "number", FIELD_LABELS.points, { min: 1, max: 30 });
+      case "counterKey": return this._input(path, "text", FIELD_LABELS.counterKey, { datalist: counterChoices(), hint: "A chave do contador criado no Custom D&D 5e (Configurações → Contadores)." });
+      case "counterMode": return this._input(path, "select", FIELD_LABELS.counterMode, { options: [
+        { value: "add", label: "Somar" }, { value: "sub", label: "Subtrair" }, { value: "set", label: "Definir valor" },
+        { value: "check", label: "Marcar (caixa)" }, { value: "uncheck", label: "Desmarcar (caixa)" }, { value: "toggle", label: "Inverter (caixa)" }, { value: "reset", label: "Zerar" }] });
+      case "amount": return this._input(path, "number", FIELD_LABELS.amount, { min: -9999, max: 9999 });
       default: return this._input(path, "text", FIELD_LABELS[field] ?? field);
     }
   }
 
   _tab_consequences() {
-    const kinds = Object.entries(CONSEQUENCES).map(([k, v]) => ({ value: k, label: v.label }));
+    const kinds = Object.entries(CONSEQUENCES).map(([k, v]) => ({ value: k, label: v.module && !game.modules.get(v.module)?.active ? `${v.label} · módulo inativo` : v.label }));
     return h("div", { class: "ef-section" },
       h("p", { class: "ef-muted" }, "Executadas pelo Mestre, na ordem. Se uma falhar, as outras continuam. As fechaduras ligadas a este enigma já se abrem sozinhas ao resolver."),
       EVENTS.map(ev => h("div", { class: "ef-cons-group" },
@@ -362,4 +379,18 @@ export class EditorApp extends ApplicationV2 {
       ta,
       h("button", { type: "button", class: "ef-btn", dataset: { act: "apply-json" } }, icon("fa-solid fa-check"), " Aplicar JSON"));
   }
+}
+
+/** Contadores do Custom D&D 5e (do mundo), para sugerir no editor. */
+function counterChoices() {
+  try {
+    if (!game.modules.get("custom-dnd5e")?.active) return [];
+    const out = [];
+    for (const key of ["actor-counters", "item-counters"]) {
+      let data = null;
+      try { data = game.settings.get("custom-dnd5e", key); } catch { data = null; }
+      for (const [k, v] of Object.entries(data ?? {})) out.push({ value: k, label: v?.name ?? k });
+    }
+    return out;
+  } catch { return []; }
 }

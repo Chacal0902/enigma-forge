@@ -24,13 +24,31 @@ export function resolveActor(user, actorUuid) {
 
 /** Atributos usados pelos minigames de revelação. */
 export function actorStats(actor) {
-  if (!actor) return { str: 0, dex: 0, thief: 0 };
+  if (!actor) return { str: 0, dex: 0, int: 0, wis: 0, thief: 0, tools: {}, drunk: 0 };
   const sys = actor.system ?? {};
   const mod = k => Number(sys.abilities?.[k]?.mod) || 0;
-  let thief = 0;
-  const tool = sys.tools?.thief;
-  if (tool) thief = Number(tool.prof?.multiplier ?? tool.value ?? 0) || 0;
-  return { str: mod("str"), dex: mod("dex"), thief: Math.max(0, Math.min(2, thief)) };
+  // Proficiência em todas as ferramentas (inclui as criadas pelo Custom D&D 5e).
+  const tools = {};
+  for (const [k, t] of Object.entries(sys.tools ?? {})) {
+    const m = Number(t?.prof?.multiplier ?? t?.value ?? 0) || 0;
+    tools[k] = Math.max(0, Math.min(2, m));
+  }
+  return { str: mod("str"), dex: mod("dex"), int: mod("int"), wis: mod("wis"), thief: tools.thief ?? 0, tools, drunk: drunkLevel(actor) };
+}
+
+/**
+ * Nível de embriaguez (módulo "Alcohol system for DnD 5e"): 0 sóbrio, 1 alegre (Tipsy),
+ * 2 bêbado (Drunk), 3 muito bêbado (Wasted). Sem o módulo, sempre 0.
+ */
+export function drunkLevel(actor) {
+  try {
+    if (!actor || !game.modules.get("dnd5e-alcohol")?.active) return 0;
+    const names = new Set((actor.effects?.contents ?? [...(actor.effects ?? [])]).map(e => String(e.name ?? "").toLowerCase()));
+    if (names.has("wasted")) return 3;
+    if (names.has("drunk")) return 2;
+    if (names.has("tipsy")) return 1;
+    return (Number(actor.getFlag?.("dnd5e-alcohol", "inebriation")) || 0) > 0 ? 1 : 0;
+  } catch { return 0; }
 }
 
 function languageSet(actor) {
@@ -121,7 +139,12 @@ export function choicesFor(kind) {
   };
   switch (kind) {
     case "skill": return flat(C.skills);
-    case "tool": return Object.keys(C.tools ?? {}).map(k => ({ value: k, label: k }));
+    case "tool": return Object.keys(C.tools ?? {}).map(k => {
+      let l = k;
+      try { l = globalThis.dnd5e?.documents?.Trait?.keyLabel?.(k, { trait: "tool" }) || k; } catch { /* sem rótulo */ }
+      return { value: k, label: l };
+    });
+    case "currency": return Object.entries(C.currencies ?? {}).map(([k, v]) => ({ value: k, label: label(v) || k }));
     case "ability": return flat(C.abilities);
     case "language": return flat(C.languages);
     case "damageType": return flat(C.damageTypes);

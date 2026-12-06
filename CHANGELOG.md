@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## v1.2.0 — Tecnologia e integrações
+
+- **5 enigmas futuristas** (nova categoria Tecnologia): Invasão de terminal, Matriz de códigos, Sintonizar sinal, Núcleos de energia e Interceptar pacotes. Cada um já vem com um tema sugerido (Terminal, Neon ou Glacial).
+- **Item Piles:** trancar pilhas com enigma, consequência "Pilha de itens" (destrancar, abrir, colocar itens ou moedas, abrir a janela para quem resolveu), itens entregues se empilham.
+- **Alcohol system for DnD 5e:** embriaguez balança e embaça o enigma e diminui a janela das gazuas e dos pacotes; consequência "Embriaguez".
+- **Custom D&D 5e:** perícias, ferramentas, moedas e condições personalizadas nas listas do editor; consequência "Contador da ficha".
+- Nova consequência **"Dar ou tirar moedas"** (com ou sem Item Piles).
+- Painel mostra quais integrações estão ativas. Novo som "Falha digital".
+
 ## v1.1.0 — Polimento: sons, temas e interface
 
 - **Efeitos sonoros** em todas as interações: teclas, alavancas, discos, blocos, peças, cartas, gazuas, selo, poeira, pistas, acerto, erro, bloqueio, porta trancada, abrir/fechar janela e tique-taque nos últimos 10 segundos. Quatro kits sintetizados pelo próprio módulo (Mecânico, Arcano, Digital, Suave). O Mestre pode trocar qualquer um dos 20 eventos por um arquivo próprio.

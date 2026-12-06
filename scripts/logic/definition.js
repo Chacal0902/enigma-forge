@@ -23,6 +23,10 @@ export const CONSEQUENCES = {
   condition: { label: "Aplicar/remover condição", fields: ["status", "remove", "target"] },
   grant: { label: "Entregar item", fields: ["uuid", "quantity", "target"] },
   journal: { label: "Liberar journal", fields: ["uuid", "show"] },
+  currency: { label: "Dar ou tirar moedas", fields: ["currency", "remove", "target"] },
+  pile: { label: "Pilha de itens (Item Piles)", fields: ["uuid", "pileAction", "itemUuid", "quantity", "currency"], module: "item-piles" },
+  alcohol: { label: "Embriaguez (Alcohol system)", fields: ["alcoholMode", "points", "target"], module: "dnd5e-alcohol" },
+  counter: { label: "Contador da ficha (Custom D&D 5e)", fields: ["counterKey", "counterMode", "amount", "target"], module: "custom-dnd5e" },
   reset: { label: "Reiniciar o puzzle", fields: [] }
 };
 
@@ -33,7 +37,7 @@ export function normalizeConsequence(raw, where) {
   const kind = String(raw.kind ?? "");
   if (!CONSEQUENCES[kind]) throw new ValidationError(`${where}: tipo de consequência “${kind}” desconhecido.`);
   const c = { kind, delay: int(raw.delay, { min: 0, max: 60000, def: 0 }) };
-  const needUuid = ["door", "unlock", "lock", "tile", "macro", "trap", "grant", "journal"].includes(kind);
+  const needUuid = ["door", "unlock", "lock", "tile", "macro", "trap", "grant", "journal", "pile"].includes(kind);
   for (const f of CONSEQUENCES[kind].fields) {
     switch (f) {
       case "text": c.text = str(raw.text, { max: 2000 }); break;
@@ -51,12 +55,25 @@ export function normalizeConsequence(raw, where) {
       case "remove": c.remove = bool(raw.remove); break;
       case "quantity": c.quantity = int(raw.quantity, { min: 1, max: 999, def: 1 }); break;
       case "show": c.show = bool(raw.show, true); break;
+      case "currency": c.currency = str(raw.currency, { max: 120 }).trim().toLowerCase(); break;
+      case "pileAction": c.pileAction = oneOf(raw.pileAction, ["unlock", "lock", "open", "close", "addItem", "addCurrency", "openFor"], "unlock"); break;
+      case "itemUuid": c.itemUuid = str(raw.itemUuid, { max: 300 }).trim(); break;
+      case "alcoholMode": c.alcoholMode = oneOf(raw.alcoholMode, ["add", "remove", "reset"], "add"); break;
+      case "points": c.points = int(raw.points, { min: 1, max: 30, def: 1 }); break;
+      case "counterKey": c.counterKey = str(raw.counterKey, { max: 80 }).trim().replace(/^counters\./, ""); break;
+      case "counterMode": c.counterMode = oneOf(raw.counterMode, ["add", "sub", "set", "check", "uncheck", "toggle", "reset"], "add"); break;
+      case "amount": c.amount = int(raw.amount, { min: -9999, max: 9999, def: 1 }); break;
     }
   }
   if (needUuid && !c.uuid) throw new ValidationError(`${where}: “${CONSEQUENCES[kind].label}” precisa de um UUID.`);
   if (kind === "chat" && !c.text.trim()) throw new ValidationError(`${where}: a mensagem está vazia.`);
   if (kind === "sound" && !c.src) throw new ValidationError(`${where}: escolha o arquivo de som.`);
   if (kind === "damage" && !/^[\dd+\-*/() kKhHlL]+$/.test(c.formula || "")) throw new ValidationError(`${where}: fórmula de dano inválida (ex.: 2d6+1).`);
+  const CUR = /^(\s*\d+\s*[a-z][a-z0-9_-]{0,15}\s*)+$/;
+  if (kind === "currency" && !CUR.test(c.currency || "")) throw new ValidationError(`${where}: escreva as moedas como “10gp 5sp”.`);
+  if (kind === "pile" && c.pileAction === "addItem" && !c.itemUuid) throw new ValidationError(`${where}: informe o item que vai para a pilha.`);
+  if (kind === "pile" && c.pileAction === "addCurrency" && !CUR.test(c.currency || "")) throw new ValidationError(`${where}: escreva as moedas como “10gp 5sp”.`);
+  if (kind === "counter" && !c.counterKey) throw new ValidationError(`${where}: informe a chave do contador.`);
   if (kind === "condition" && !c.status) throw new ValidationError(`${where}: informe a condição (ex.: poisoned, prone).`);
   return c;
 }

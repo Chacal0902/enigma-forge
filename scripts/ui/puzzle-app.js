@@ -106,6 +106,11 @@ export class PuzzleApp extends ApplicationV2 {
     this.board?.destroy?.();
     this.board = null;
     const el = this.element?.querySelector(".ef-board");
+    // Embriaguez (Alcohol system): a visão balança e embaça.
+    const drunk = this.data.perUser?.drunk ?? 0;
+    let drunkOn = true;
+    try { drunkOn = game.settings.get(MODULE_ID, "alcoholEffects") !== false; } catch { /* sem a opção */ }
+    for (let i = 1; i <= 3; i++) el?.classList.toggle(`ef-drunk-${i}`, drunkOn && drunk === i);
     const render = RENDERERS[this.data.definition.type];
     if (el && render) {
       try {
@@ -217,10 +222,12 @@ export class PuzzleApp extends ApplicationV2 {
       else if (s.attempts > 0) parts.push(h("span", { class: "ef-badge ef-attempts" }, `Erros: ${s.attempts}`));
       if (s.remainingMs !== null && !s.solved && !s.lockedOut) parts.push(h("span", { class: "ef-badge" }, icon("fa-solid fa-hourglass-half"), " ", h("span", { class: "ef-timer" }, "")));
       if (this._remaining(s.cooldownMs) > 0) parts.push(h("span", { class: "ef-badge ef-cooldown" }, ""));
-      const needsSubmit = !d.rules.autoCheck && ["dials", "switches", "sliding", "arrange", "lasers", "scales", "pipes", "latin"].includes(d.type);
+      const needsSubmit = !d.rules.autoCheck && ["dials", "switches", "sliding", "arrange", "lasers", "scales", "pipes", "latin", "signal", "nodes"].includes(d.type);
       if (needsSubmit && !s.solved && !s.lockedOut) {
         parts.push(h("button", { type: "button", class: "ef-btn ef-btn-primary", onclick: ev => { ev.preventDefault(); this.send({ op: "submit" }); } }, icon("fa-solid fa-check"), " Verificar"));
       }
+      const drunk = this.data.perUser?.drunk ?? 0;
+      if (drunk > 0 && el.querySelector(".ef-board")?.className.includes("ef-drunk")) parts.push(h("span", { class: "ef-badge ef-drunk-badge", title: "Alcohol system: a embriaguez atrapalha os enigmas" }, icon("fa-solid fa-beer-mug-empty"), ` ${["", "Alegrinho", "Bêbado", "Muito bêbado"][drunk]}`));
       parts.push(h("span", { class: "ef-family" }, FAMILIES[d.family] ?? ""));
       status.replaceChildren(...parts);
     }
@@ -337,6 +344,13 @@ export function registerClientEvents() {
     if (app?.rendered) openPuzzle(data.puzzleId);
   });
   rpc.on("close", data => { OPEN_APPS.get(data?.puzzleId)?.close(); });
+  rpc.on("openPile", data => {
+    try {
+      if (data?.userId && data.userId !== game.user.id) return;
+      if (!data?.userId && game.user.isGM) return;
+      game.itempiles?.API?.renderItemPileInterface?.(data.uuid, { useDefaultCharacter: true });
+    } catch (err) { log.warn("Não abri a pilha", err); }
+  });
   rpc.on("openDocument", async data => {
     try {
       const doc = await fromUuid(data?.uuid);

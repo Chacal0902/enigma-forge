@@ -215,6 +215,7 @@ export function lockpickWindow(def, stats) {
   let w = def.config.baseWindow;
   if (def.config.useDex) w += 3 * int(stats?.dex, { min: -5, max: 10, def: 0 });
   if (def.config.useTools) w += 6 * Math.max(0, Math.min(2, Number(stats?.thief) || 0));
+  w -= 4 * Math.max(0, Math.min(3, Number(stats?.drunk) || 0)); // embriaguez (Alcohol system)
   return Math.max(4, Math.min(60, w));
 }
 

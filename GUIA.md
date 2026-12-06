@@ -152,7 +152,7 @@ Edição avançada e cópia rápida. Mostra a solução, então não compartilhe
 
 ---
 
-## 6. Os 18 tipos de enigma
+## 6. Os 23 tipos de enigma
 
 ### Fechaduras
 1. **Teclado (PIN/código):** teclas com os símbolos que você quiser (números, letras, runas). Opção de esconder o que foi digitado.
@@ -182,7 +182,34 @@ Edição avançada e cópia rápida. Mostra a solução, então não compartilhe
 15. **Limpar a poeira:** arraste o mouse para revelar a imagem. Todos limpam juntos e veem ao vivo.
 16. **Traçar o círculo mágico:** pentagrama, hexagrama, heptagrama, triângulo, quadrado cruzado ou forma própria. Guia visível ou forma secreta. Traço errado desfaz o desenho (opcionalmente conta como falha).
 17. **Pares de runas:** jogo da memória. As posições ficam só no Mestre: o jogador só recebe a runa de uma pedra quando a vira.
-18. **Gazuas:** prenda cada pino no momento certo. A janela de acerto cresce com a **Destreza** (3% por ponto) e com a proficiência em **Ferramentas de Ladrão** (6%, ou 12% com especialização). Gazua quebrada conta como tentativa (pode disparar armadilha).
+18. **Gazuas:** prenda cada pino no momento certo. A janela de acerto cresce com a **Destreza** (3% por ponto) e com a proficiência em **Ferramentas de Ladrão** (6%, ou 12% com especialização). Gazua quebrada conta como tentativa (pode disparar armadilha). Personagens embriagados (Alcohol system) têm a janela 4% menor por nível.
+
+### Tecnologia (novo na v1.2)
+Cada tipo já vem com um tema sugerido (Terminal, Neon ou Glacial), que você pode trocar na aba Geral.
+
+19. **Invasão de terminal:** a tela mostra várias palavras no meio de "lixo" de memória. O jogador escolhe uma e o terminal diz a **semelhança** (quantas letras estão na posição certa). Acertar a senha abre. Quando as tentativas da rodada acabam, o terminal trava (conta como erro) e reinicia, com outra senha se ela for sorteada. Você pode escrever as palavras e a senha, ou deixar o módulo gerar e sortear. "Remover isca" tira uma palavra errada da tela.
+20. **Matriz de códigos:** escolha códigos alternando a **linha** e a **coluna** destacadas, para montar no buffer as sequências pedidas. O módulo sempre planta pelo menos um caminho que resolve. Buffer cheio sem as sequências conta como erro e limpa o buffer.
+21. **Sintonizar sinal:** ajuste frequência, amplitude e (opcionalmente) fase até a sua onda ficar igual à onda alvo. Mostra a sincronia em %. Opção de interferência na onda alvo.
+22. **Núcleos de energia:** reiniciar um núcleo inverte ele e os vizinhos. Deixe todos ligados. A dificuldade é quantos núcleos foram embaralhados (sempre tem solução).
+23. **Interceptar pacotes:** pacotes passam pela linha. Clique em Capturar quando o pacote marcado estiver dentro do scanner. O scanner cresce com a **Inteligência** (2% por ponto) e com a proficiência numa **ferramenta à sua escolha** (inclusive ferramentas criadas no Custom D&D 5e), e diminui com a embriaguez.
+
+## 6.1 Integrações com outros módulos (novo na v1.2)
+
+O painel do Mestre mostra quais integrações estão ativas. Nenhuma é obrigatória: sem o módulo, a opção correspondente só não faz nada (e aparece como "módulo inativo" no editor).
+
+**Item Piles (+ Item Piles: D&D 5e)**
+- **Trancar pilhas com enigma:** arraste a pilha (baú, cadáver, loja) para cima do enigma no painel. Enquanto estiver trancada, clicar na pilha abre o enigma em vez do inventário. Ao resolver, ela abre normalmente.
+- **Consequência "Pilha de itens":** destrancar, trancar, abrir ou fechar a pilha, colocar um item ou moedas dentro dela, ou abrir a janela da pilha para quem resolveu.
+- **"Entregar item"** usa o Item Piles quando ativo, então itens iguais se empilham.
+- **"Dar ou tirar moedas"** usa o Item Piles para fazer troco e aceitar moedas personalizadas.
+
+**Alcohol system for DnD 5e**
+- **Embriaguez atrapalha os enigmas** (opção nas configurações, ligada por padrão): personagens Alegrinhos (Tipsy), Bêbados (Drunk) ou Muito bêbados (Wasted) veem o tabuleiro balançar e embaçar, com um aviso na janela, e têm uma janela de acerto menor nas gazuas e no scanner de pacotes.
+- **Consequência "Embriaguez":** aumentar, diminuir ou zerar os pontos de embriaguez de quem resolveu ou do grupo (ex.: uma armadilha de vapor de hidromel).
+
+**Custom D&D 5e**
+- Perícias, ferramentas, atributos, idiomas, condições, tipos de dano e moedas criados no Custom D&D 5e aparecem automaticamente nas listas do editor (pistas, consequências e ferramenta dos pacotes).
+- **Consequência "Contador da ficha":** somar, subtrair, definir, marcar, desmarcar ou zerar um contador criado no Custom D&D 5e (ex.: "Pontos de Sorte", "Corrupção").
 
 ---
 
@@ -230,8 +257,8 @@ O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está p
 ## 9. O que foi e o que não foi testado
 
 **Testado:**
-- 15 testes automáticos da lógica (Node): os 18 tipos, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas (inclusive as que se liberam depois de N erros), idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
-- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Na v1.1 também: os 11 temas (mesa, pessoal e por enigma), pré-visualização ao vivo, salvar e travar preferências, e os 20 sons tocando sem erro. Nenhum erro de JavaScript.
+- 19 testes automáticos da lógica (Node): os 23 tipos, invasão de terminal, matriz de códigos (40 matrizes geradas, todas com solução), sinal, núcleos, pacotes, novas consequências, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas (inclusive as que se liberam depois de N erros), idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
+- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Na v1.1 também: os 11 temas (mesa, pessoal e por enigma), pré-visualização ao vivo, salvar e travar preferências, e os sons tocando sem erro. Na v1.2: os 5 tipos futuristas abrem e jogam, e as integrações funcionam com Item Piles, Alcohol system e Custom D&D 5e **simulados** (moedas, pilha trancada, embriaguez, contador). Nenhum erro de JavaScript.
 
 **Não testado (não havia um Foundry instalado):**
 - Rodar dentro do Foundry v14 de verdade, com dnd5e 6.1 e MidiQOL 14.7.
@@ -240,5 +267,6 @@ O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está p
 - Sincronização entre dois computadores pelo socket.
 - Arrastar e soltar, seletor de arquivos e botão na barra de cena.
 - Como a barra de título das janelas fica com o tema no Foundry real (o visual nativo pode variar).
+- As integrações com os módulos reais Item Piles, Alcohol system e Custom D&D 5e (foram testadas com versões simuladas, a partir do código-fonte deles).
 
 Sugestão de primeiro teste: crie um **Teclado** com código 1234, tranque uma porta, entre com um jogador numa segunda aba e clique na porta.

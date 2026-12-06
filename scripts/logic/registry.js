@@ -1,13 +1,15 @@
 import * as lockTypes from "./types-lock.js";
 import * as engineTypes from "./types-engine.js";
 import * as revealTypes from "./types-reveal.js";
+import * as techTypes from "./types-tech.js";
 
 const ALL = [
   lockTypes.keypad, lockTypes.password, lockTypes.choice, lockTypes.cipher, lockTypes.dials,
   lockTypes.switches, lockTypes.sequence,
   engineTypes.sliding, engineTypes.arrange, engineTypes.lasers, engineTypes.scales,
   engineTypes.pipes, engineTypes.latin,
-  revealTypes.seal, revealTypes.dust, revealTypes.trace, revealTypes.runematch, revealTypes.lockpick
+  revealTypes.seal, revealTypes.dust, revealTypes.trace, revealTypes.runematch, revealTypes.lockpick,
+  techTypes.terminal, techTypes.codematrix, techTypes.signal, techTypes.nodes, techTypes.packets
 ];
 
 export const TYPES = new Map(ALL.map(t => [t.id, t]));
@@ -15,7 +17,8 @@ export const TYPES = new Map(ALL.map(t => [t.id, t]));
 export const FAMILIES = {
   lock: "Fechaduras",
   engine: "Motor de puzzles",
-  reveal: "Revelações"
+  reveal: "Revelações",
+  tech: "Tecnologia"
 };
 
 export function getType(id) {

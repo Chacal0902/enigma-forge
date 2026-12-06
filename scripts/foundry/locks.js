@@ -151,6 +151,26 @@ export function registerLockHooks(openFn) {
     return undefined;
   });
 
+  // Item Piles: uma pilha (baú, cadáver, loja) trancada por enigma só abre depois de resolver.
+  const pileGate = (...docs) => {
+    try {
+      for (const d of docs) {
+        if (!d || typeof d !== "object") continue;
+        const candidates = [d, d.actor, d.token, d.document].filter(Boolean);
+        for (const c of candidates) {
+          if (c.getFlag && isLockedFor(c)) {
+            const { lock } = getLock(c);
+            openPuzzle?.(lock.puzzleId, { source: c.uuid });
+            return false;
+          }
+        }
+      }
+    } catch (err) { log.error("Item Piles", err); }
+    return undefined;
+  };
+  Hooks.on("item-piles-preClickItemPile", (pile, interactor) => pileGate(pile));
+  Hooks.on("item-piles-preRenderInterface", (target, inspecting) => pileGate(target));
+
   // Fichas: cobre o conteúdo com o painel de fechadura.
   const onRender = (app, element) => {
     try { decorateSheet(app, element); } catch (err) { log.error("Falha ao decorar ficha", err); }

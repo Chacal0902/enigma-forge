@@ -18,7 +18,8 @@ export const SFX_EVENTS = {
   flip: "Virar carta",
   crack: "Golpe / rachadura no selo",
   scratch: "Limpar poeira",
-  pick: "Gazua / pino",
+  pick: "Gazua / pino / captura",
+  glitch: "Falha digital (tecnologia)",
   hint: "Pista revelada",
   error: "Resposta errada",
   success: "Enigma resolvido",
@@ -40,7 +41,8 @@ export const SFX_KITS = {
 const OP_SOUND = {
   press: "press", back: "click", clear: "click", submit: "click", reset: "click",
   toggle: "toggle", rotate: "rotate", move: "slide", swap: "swap", set: "select",
-  touch: "select", pin: "pick", lift: "pick", hit: "crack", wipe: "scratch", flip: "flip"
+  touch: "select", pin: "pick", lift: "pick", hit: "crack", wipe: "scratch", flip: "flip",
+  guess: "press", scrub: "glitch", tune: "rotate", capture: "pick"
 };
 export function soundForOp(op) { return OP_SOUND[op] ?? "click"; }
 
@@ -140,6 +142,7 @@ const RECIPES = {
   flip: p => { p.noise(0.06, { freq: 3500, q: 0.7, type: "highpass", gain: 0.25 }); p.tone(500, 0.06, { gain: 0.12, to: 800 }); },
   crack: p => { p.noise(0.12, { freq: 900, q: 0.9, gain: 0.55, force: true }); p.tone(70, 0.18, { wave: "sine", gain: 0.5, to: 45 }); },
   scratch: p => { p.noise(0.08, { freq: 5000, q: 0.6, type: "highpass", gain: 0.12, force: true }); },
+  glitch: p => { for (let i = 0; i < 4; i++) p.tone(200 + Math.random() * 1400, 0.03, { wave: "square", gain: 0.08, delay: i * 0.03 }); p.noise(0.1, { freq: 3000, q: 0.5, gain: 0.15, force: true }); },
   pick: p => { p.tone(2400, 0.05, { wave: "sine", gain: 0.12 }); p.noise(0.02, { freq: 6000, gain: 0.15 }); },
   hint: p => { [880, 1320, 1760].forEach((f, i) => p.tone(f, 0.25, { wave: "sine", gain: 0.14, delay: i * 0.07 })); },
   error: p => { p.tone(150, 0.28, { wave: "sawtooth", gain: 0.18, to: 95 }); p.tone(110, 0.3, { wave: "square", gain: 0.08, delay: 0.05, to: 80 }); },

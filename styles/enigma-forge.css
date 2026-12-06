@@ -330,3 +330,88 @@ body.ef-compact .enigma-forge .ef-prompt { padding: 4px 8px; }
 .enigma-forge .ef-sfx-label { min-width: 190px; font-size: 13px; }
 .enigma-forge .ef-sfx-row input[type=text] { flex: 1; min-width: 80px; height: 26px; font-size: 12px; }
 @media (max-width: 760px) { .enigma-forge .ef-interface-cols { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------------ */
+/* v1.2 — tipos futuristas, integrações e embriaguez                   */
+/* ------------------------------------------------------------------ */
+.enigma-forge .ef-row-between { justify-content: space-between; }
+.enigma-forge .ef-integrations { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.enigma-forge .ef-badge.off { opacity: .45; }
+
+/* terminal */
+.enigma-forge .ef-terminal { display: flex; flex-direction: column; gap: 8px; font-family: var(--ef-font-mono); color: var(--ef-brass-2); }
+.enigma-forge .ef-term-header { text-align: center; letter-spacing: 2px; color: var(--ef-brass); border-bottom: 1px dashed var(--ef-line); padding-bottom: 4px; text-shadow: 0 0 6px var(--ef-arcane-glow); }
+.enigma-forge .ef-term-tries { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+.enigma-forge .ef-term-block { width: 12px; height: 14px; border: 1px solid var(--ef-brass); }
+.enigma-forge .ef-term-block.on { background: var(--ef-brass); box-shadow: 0 0 6px var(--ef-arcane-glow); }
+.enigma-forge .ef-term-body { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; }
+.enigma-forge .ef-term-dump { display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+.enigma-forge .ef-term-line { white-space: nowrap; overflow: hidden; }
+.enigma-forge .ef-term-addr { color: var(--ef-muted); }
+.enigma-forge .ef-term-junk { color: var(--ef-dim); }
+.enigma-forge .ef-term-word { display: inline; min-height: 0; padding: 0 3px; margin: 0 2px; background: none; border: none; border-radius: 0; color: var(--ef-brass-2); font-family: var(--ef-font-mono); font-size: 13px; letter-spacing: 1px; width: auto; line-height: 1.4; }
+.enigma-forge .ef-term-word:hover:not(:disabled) { background: var(--ef-brass); color: var(--ef-deep); box-shadow: none; }
+.enigma-forge .ef-term-word.tried { color: var(--ef-muted); text-decoration: line-through; opacity: .8; }
+.enigma-forge .ef-term-word.ok { color: var(--ef-ok); text-decoration: none; }
+.enigma-forge .ef-term-log { background: var(--ef-deep); border: 1px solid var(--ef-line); padding: 6px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; border-radius: var(--ef-radius); }
+.enigma-forge .ef-term-ok { color: var(--ef-ok); }
+.enigma-forge .ef-term-bad { color: var(--ef-bad); }
+
+/* matriz de códigos */
+.enigma-forge .ef-codematrix { display: flex; flex-direction: column; gap: 8px; font-family: var(--ef-font-mono); }
+.enigma-forge .ef-matrix-buffer { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+.enigma-forge .ef-matrix-slot { width: 38px; height: 30px; display: grid; place-items: center; border: 1px dashed var(--ef-line); border-radius: 3px; color: var(--ef-arcane); }
+.enigma-forge .ef-matrix-slot.filled { border-style: solid; border-color: var(--ef-arcane); box-shadow: 0 0 6px var(--ef-arcane-glow); }
+.enigma-forge .ef-matrix-wrap { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.enigma-forge .ef-matrix { display: grid; gap: 3px; width: min(100%, 300px); }
+.enigma-forge .ef-matrix-cell { aspect-ratio: 1; padding: 0; font-family: var(--ef-font-mono); font-size: 14px; background: var(--ef-deep); color: var(--ef-muted); border-color: var(--ef-grid); width: 100%; }
+.enigma-forge .ef-matrix-cell.active { background: color-mix(in srgb, var(--ef-brass) 14%, var(--ef-deep)); color: var(--ef-brass-2); border-color: var(--ef-brass); }
+.enigma-forge .ef-matrix-cell.active:disabled { opacity: 1; }
+.enigma-forge .ef-matrix-cell.used { color: var(--ef-dim); background: var(--ef-deep); }
+.enigma-forge .ef-matrix-side { display: flex; flex-direction: column; gap: 6px; min-width: 160px; }
+.enigma-forge .ef-matrix-seq { display: flex; flex-direction: column; gap: 2px; padding: 4px 6px; border: 1px solid var(--ef-line); border-radius: var(--ef-radius); }
+.enigma-forge .ef-matrix-seq.done { border-color: var(--ef-ok); color: var(--ef-ok); }
+.enigma-forge .ef-matrix-seq-codes { display: flex; gap: 6px; color: var(--ef-arcane); }
+.enigma-forge .ef-matrix-seq.done .ef-matrix-seq-codes { color: var(--ef-ok); }
+
+/* sinal */
+.enigma-forge .ef-signal { display: flex; flex-direction: column; gap: 8px; }
+.enigma-forge svg.ef-signal-svg { width: 100%; height: auto; background: var(--ef-deep); border: 1px solid var(--ef-line); border-radius: var(--ef-radius); }
+.enigma-forge .ef-signal-axis { stroke: var(--ef-grid); stroke-dasharray: 4 4; }
+.enigma-forge .ef-signal-target { fill: none; stroke: var(--ef-brass); stroke-width: 3; opacity: .55; }
+.enigma-forge .ef-signal-mine { fill: none; stroke: var(--ef-arcane); stroke-width: 2.5; filter: drop-shadow(0 0 4px var(--ef-arcane)); transition: d .25s; }
+.enigma-forge .ef-signal-match { color: var(--ef-arcane); font-family: var(--ef-font-mono); }
+.enigma-forge .ef-signal-knobs { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.enigma-forge .ef-signal-knob { display: flex; flex-direction: column; gap: 4px; align-items: center; background: var(--ef-panel-2); border: 1px solid var(--ef-line); border-radius: var(--ef-radius); padding: 6px 10px; min-width: 120px; }
+.enigma-forge .ef-signal-value { min-width: 26px; text-align: center; font-family: var(--ef-font-mono); font-size: 18px; color: var(--ef-brass-2); }
+.enigma-forge .ef-signal-bar { width: 100%; height: 4px; background: var(--ef-deep); border-radius: 2px; overflow: hidden; }
+.enigma-forge .ef-signal-bar span { display: block; height: 100%; background: var(--ef-arcane); }
+
+/* núcleos */
+.enigma-forge .ef-nodes { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.enigma-forge .ef-nodes-grid { display: grid; gap: 8px; width: min(100%, 320px); }
+.enigma-forge .ef-node { aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--ef-deep); border: 2px solid var(--ef-dim); width: 100%; display: grid; place-items: center; }
+.enigma-forge .ef-node-core { width: 40%; height: 40%; border-radius: 50%; background: var(--ef-dim-2); transition: background .2s, box-shadow .2s; }
+.enigma-forge .ef-node.on { border-color: var(--ef-arcane); }
+.enigma-forge .ef-node.on .ef-node-core { background: var(--ef-arcane); box-shadow: 0 0 14px var(--ef-arcane), 0 0 4px #fff inset; }
+
+/* pacotes */
+.enigma-forge .ef-packets { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.enigma-forge .ef-pk-target { font-size: 26px; color: var(--ef-arcane); text-shadow: 0 0 8px var(--ef-arcane-glow); }
+.enigma-forge .ef-pk-lane { position: relative; width: min(100%, 440px); height: 46px; background: var(--ef-deep); border: 1px solid var(--ef-line); border-radius: var(--ef-radius); overflow: hidden; background-image: repeating-linear-gradient(90deg, transparent 0 20px, color-mix(in srgb, var(--ef-grid) 60%, transparent) 20px 21px); }
+.enigma-forge .ef-pk-zone { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--ef-arcane) 18%, transparent); border-left: 2px solid var(--ef-arcane); border-right: 2px solid var(--ef-arcane); }
+.enigma-forge .ef-pk { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 20px; color: var(--ef-dim); pointer-events: none; }
+.enigma-forge .ef-pk.hot { color: var(--ef-brass-2); }
+.enigma-forge .ef-pk.caught { color: var(--ef-ok); transform: translate(-50%, -50%) scale(1.6); opacity: 0; transition: transform .35s, opacity .35s; }
+.enigma-forge .ef-pk-lane.hit { box-shadow: 0 0 10px var(--ef-ok); border-color: var(--ef-ok); }
+.enigma-forge .ef-pk-lane.miss { box-shadow: 0 0 10px var(--ef-bad); border-color: var(--ef-bad); }
+.enigma-forge .ef-pk-progress { display: flex; gap: 4px; }
+.enigma-forge .ef-pk-cell { width: 22px; height: 8px; border: 1px solid var(--ef-arcane); border-radius: 2px; }
+.enigma-forge .ef-pk-cell.on { background: var(--ef-arcane); box-shadow: 0 0 6px var(--ef-arcane-glow); }
+
+/* embriaguez (Alcohol system) */
+.enigma-forge .ef-board.ef-drunk-1 { animation: ef-sway 6s ease-in-out infinite; }
+.enigma-forge .ef-board.ef-drunk-2 { animation: ef-sway 3.5s ease-in-out infinite; filter: blur(.6px); }
+.enigma-forge .ef-board.ef-drunk-3 { animation: ef-sway 2.2s ease-in-out infinite; filter: blur(1.2px) hue-rotate(20deg); }
+@keyframes ef-sway { 0%, 100% { transform: rotate(0) translateX(0); } 25% { transform: rotate(-.8deg) translateX(-3px); } 75% { transform: rotate(.8deg) translateX(3px); } }
+.enigma-forge .ef-drunk-badge { border-color: #d9a441; color: #d9a441; }

@@ -179,11 +179,10 @@ export class PuzzleEngine {
         try { ok = ctx.isGM || await this.env.knowsLanguage(ctx, ins.language); } catch { ok = false; }
         perUser.inscriptions.push({ label: ins.label || ins.language, language: ins.language, text: ok ? ins.text : null });
       }
-      if (typeof type.perUser === "function") {
-        let stats = null;
-        try { stats = await this.env.actorStats(ctx); } catch { stats = null; }
-        Object.assign(perUser, type.perUser(def, stats ?? {}));
-      }
+      let stats = null;
+      try { stats = await this.env.actorStats(ctx); } catch { stats = null; }
+      perUser.drunk = Math.max(0, Math.min(3, Number(stats?.drunk) || 0));
+      if (typeof type.perUser === "function") Object.assign(perUser, type.perUser(def, stats ?? {}));
       return { definition: publicDefinition(def), session: this.publicSession(def, s), perUser };
     });
   }

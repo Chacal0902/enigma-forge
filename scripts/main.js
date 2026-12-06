@@ -106,6 +106,11 @@ function registerSettings() {
     hint: "Distância máxima para o atalho “Interagir com porta trancada” encontrar uma porta.",
     scope: "world", config: true, type: Number, default: 2, range: { min: 1, max: 10, step: 1 }
   });
+  game.settings.register(MODULE_ID, "alcoholEffects", {
+    name: "Embriaguez atrapalha os enigmas (Alcohol system)",
+    hint: "Com o módulo Alcohol system for DnD 5e ativo, personagens embriagados veem o enigma balançar e embaçar, e têm uma janela menor nas gazuas e nos pacotes.",
+    scope: "world", config: true, type: Boolean, default: true
+  });
   game.settings.registerMenu(MODULE_ID, "manager", {
     name: "Painel de enigmas",
     label: "Abrir o painel",
