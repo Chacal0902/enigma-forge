@@ -4,6 +4,7 @@
  */
 import { MODULE_ID, FLAGS, log, notify, compat } from "../constants.js";
 import { store } from "./store.js";
+import { t as tr } from "../i18n.js";
 
 export const LOCKABLE = ["Wall", "Item", "Actor", "Token", "JournalEntry", "JournalEntryPage"];
 
@@ -122,7 +123,7 @@ export async function unlockTargets(def, ctx) {
       await unlockDocument(uuid, { userId, openDoor: def.rules.openDoor });
     } catch (err) {
       log.error("Falha ao destrancar", uuid, err);
-      notify("warn", `Não consegui destrancar ${uuid}: ${err.message}`);
+      notify("warn", tr("Não consegui destrancar {0}: {1}", { 0: uuid, 1: err.message }));
     }
   }
 }
@@ -224,8 +225,8 @@ function addOverlay(container, doc) {
   overlay.innerHTML = `
     <div class="ef-lock-card">
       <i class="fa-solid fa-lock ef-lock-icon"></i>
-      <p class="ef-lock-title">Trancado por um enigma</p>
-      <button type="button" class="ef-btn ef-btn-primary"><i class="fa-solid fa-puzzle-piece"></i> Tentar resolver</button>
+      <p class="ef-lock-title">${tr("Trancado por um enigma")}</p>
+      <button type="button" class="ef-btn ef-btn-primary"><i class="fa-solid fa-puzzle-piece"></i> ${tr("Tentar resolver")}</button>
     </div>`;
   overlay.querySelector("button").addEventListener("click", ev => {
     ev.preventDefault();

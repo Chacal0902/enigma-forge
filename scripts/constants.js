@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 export const MODULE_ID = "enigma-forge";
 export const MODULE_TITLE = "Forja de Enigmas";
 export const SOCKET_NAME = `module.${MODULE_ID}`;
@@ -19,7 +21,7 @@ export const log = {
 
 /** Mostra um aviso na interface sem nunca lançar erro. */
 export function notify(level, message) {
-  try { globalThis.ui?.notifications?.[level]?.(`${MODULE_TITLE}: ${message}`); } catch { /* interface ainda não pronta */ }
+  try { globalThis.ui?.notifications?.[level]?.(`${t(MODULE_TITLE)}: ${t(String(message))}`); } catch { /* interface ainda não pronta */ }
 }
 
 /** Executa fn e transforma qualquer exceção em aviso + log. */
@@ -28,7 +30,7 @@ export async function safely(label, fn, { quiet = false } = {}) {
     return await fn();
   } catch (err) {
     log.error(label, err);
-    if (!quiet) notify("error", `${label}: ${err?.message ?? err}`);
+    if (!quiet) notify("error", `${t(label)}: ${t(String(err?.message ?? err))}`);
     return undefined;
   }
 }

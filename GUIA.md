@@ -29,6 +29,7 @@ Todos os tipos podem ser usados em qualquer família: um selo pode trancar uma p
 
 - **Botão na barra de cena** (ferramentas de token): ícone de masmorra, abre o **Painel de enigmas**.
 - **Configurações do módulo → Painel de enigmas**.
+- **Configurações do módulo → Biblioteca de enigmas** (v1.3), ou o botão **Biblioteca** no painel.
 - **Configurações do módulo → Personalizar interface** (todos os usuários): temas, cores, fonte, tamanho, janelas, avisos e sons. Também tem um botão de paleta no painel do Mestre.
 - **Atalhos de teclado** (sem tecla definida por padrão, configure em *Controles*):
   - *Interagir com porta trancada próxima*: abre o enigma da porta mais próxima do seu token.
@@ -42,6 +43,7 @@ Todos os tipos podem ser usados em qualquer família: um selo pode trancar uma p
 | O Mestre ignora as fechaduras | O Mestre abre fichas e usa itens trancados normalmente. Shift + clique numa porta trancada abre o enigma para testar. |
 | Alcance do atalho de porta | Distância máxima, em quadrados, para o atalho achar uma porta. |
 | Efeitos sonoros dos enigmas | Liga ou desliga os sons só para você. |
+| Idioma da Forja de Enigmas (v1.3) | Automático (segue o idioma do Foundry: português para pt-BR, inglês para os outros), Português ou English. Vale só para você e recarrega a página. |
 
 ### Personalizar interface (novo na v1.1)
 
@@ -56,6 +58,24 @@ Abre uma janela com pré-visualização ao vivo e cinco abas. O Mestre escolhe n
 | Avançado (só Mestre, padrão da mesa) | Deixar ou não os jogadores personalizarem a interface e escolherem o próprio tema, CSS extra para a mesa e exportar/importar as preferências. |
 
 Os sons são gerados pelo próprio módulo (sem arquivos de terceiros) e respeitam o volume de interface do Foundry. Cada interação toca um som: teclas, alavancas, discos, blocos, peças, cartas, gazuas, golpes no selo, poeira, pistas, acerto, erro, bloqueio, porta trancada, abrir e fechar a janela e os últimos 10 segundos do relógio.
+
+---
+
+## 2.1 Biblioteca de enigmas prontos (novo na v1.3)
+
+Clique em **Biblioteca** no painel do Mestre. São **29 enigmas prontos**, que cobrem os 23 tipos, em cinco categorias: **Fantasia clássica**, **Masmorras e armadilhas**, **Magia e mistério**, **Ficção científica** e **Taverna e cidade**. Cada cartão mostra o tipo, a família, a dificuldade (Fácil, Médio, Difícil), o começo do texto, quantas pistas e tentativas tem e o tempo limite.
+
+- **Importar** traz um enigma para o seu painel. **Importar todos desta categoria** (ou **Importar todos**, sem filtro) traz vários de uma vez.
+- Os textos entram **no idioma atual da interface** (português ou inglês). Depois de importado, o enigma é seu: edite à vontade, tranque portas, troque o tema.
+- Cartões de enigmas que você já importou ganham a marca **Já importado** (o botão vira *Importar de novo*, que cria uma cópia).
+- Alguns já vêm com consequências prontas (dano de raio ou veneno nas armadilhas, moedas no cofre do mercador, uma rodada de bebida no desafio do taverneiro). As que dependem de outro módulo só funcionam com ele ativo.
+- Filtros por categoria, dificuldade e busca por nome ou tipo.
+
+Pela API: `EnigmaForge.library()`, `EnigmaForge.libraryList()` e `await EnigmaForge.importLibrary(["lib-echo-riddle"], "pt")`.
+
+## 2.2 Idiomas (novo na v1.3)
+
+A interface inteira existe em **português** e **inglês**: painel, editor, as janelas dos 23 tipos, avisos, mensagens de erro, configurações e a janela de personalizar. Cada pessoa escolhe o próprio idioma em *Configurações do módulo → Idioma da Forja de Enigmas*. O texto que o Mestre escreve nos enigmas (títulos, charadas, pistas) não é traduzido. Há um guia em inglês em [GUIDE.en.md](GUIDE.en.md).
 
 ---
 
@@ -232,6 +252,11 @@ EnigmaForge.manager(); EnigmaForge.edit(id);
 EnigmaForge.interface();                   // abre "Personalizar interface"
 EnigmaForge.prefs();                       // preferências em uso por este usuário
 EnigmaForge.sound("success");              // toca um som (veja EnigmaForge.sounds())
+// Biblioteca e idioma (v1.3):
+EnigmaForge.library();                     // abre a biblioteca
+EnigmaForge.libraryList();                 // [{ id, type, category, difficulty, name }]
+await EnigmaForge.importLibrary(["lib-three-doors"], "en"); // ids criados
+EnigmaForge.language();                    // "pt" ou "en"
 ```
 O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está pronta.
 
@@ -250,15 +275,15 @@ O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está p
 - **Gazuas** e **poeira** são minigames de reflexo: o resultado de cada pino ou cada passada é aceito como o cliente enviou.
 - O Foundry entrega o banco do mundo aos clientes. Um jogador que saiba usar o console do navegador pode tentar ler o journal do cofre. Para mesas com esse risco, não deixe soluções óbvias no texto.
 - Em itens que o próprio jogador possui, ele tem permissão técnica para editar as flags e remover a fechadura. Prefira trancar itens que ainda estão com um NPC ou num baú.
-- A interface está em português. O arquivo `lang/en.json` só cobre o nome do módulo.
+- Rótulos que vêm do sistema dnd5e (nomes de perícias, idiomas, condições) aparecem no idioma do Foundry, não no escolhido para o módulo.
 
 ---
 
 ## 9. O que foi e o que não foi testado
 
 **Testado:**
-- 19 testes automáticos da lógica (Node): os 23 tipos, invasão de terminal, matriz de códigos (40 matrizes geradas, todas com solução), sinal, núcleos, pacotes, novas consequências, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas (inclusive as que se liberam depois de N erros), idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
-- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Na v1.1 também: os 11 temas (mesa, pessoal e por enigma), pré-visualização ao vivo, salvar e travar preferências, e os sons tocando sem erro. Na v1.2: os 5 tipos futuristas abrem e jogam, e as integrações funcionam com Item Piles, Alcohol system e Custom D&D 5e **simulados** (moedas, pilha trancada, embriaguez, contador). Nenhum erro de JavaScript.
+- 24 testes automáticos da lógica (Node). Na v1.3: os 29 enigmas da biblioteca validam nos dois idiomas sem avisos, o dicionário de tradução e os modelos com partes variáveis. Antes: os 23 tipos, invasão de terminal, matriz de códigos (40 matrizes geradas, todas com solução), sinal, núcleos, pacotes, novas consequências, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas (inclusive as que se liberam depois de N erros), idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
+- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Na v1.1 também: os 11 temas (mesa, pessoal e por enigma), pré-visualização ao vivo, salvar e travar preferências, e os sons tocando sem erro. Na v1.2: os 5 tipos futuristas abrem e jogam, e as integrações funcionam com Item Piles, Alcohol system e Custom D&D 5e **simulados** (moedas, pilha trancada, embriaguez, contador). Na v1.3: a biblioteca abre, filtra, busca e importa (um, uma categoria, pela API em outro idioma), o enigma importado resolve, e uma varredura com a interface em inglês abre painel, biblioteca, os 29 enigmas, todas as abas do editor para cada tipo e a janela de personalizar, sem achar texto em português sobrando. Nenhum erro de JavaScript.
 
 **Não testado (não havia um Foundry instalado):**
 - Rodar dentro do Foundry v14 de verdade, com dnd5e 6.1 e MidiQOL 14.7.

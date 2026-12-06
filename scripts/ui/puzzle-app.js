@@ -8,6 +8,7 @@ import { h, icon } from "./dom.js";
 import { FAMILIES } from "../logic/registry.js";
 import { prefs, applyThemeTo, effectiveTheme, themeKit, shouldNotify } from "./interface.js";
 import { playSfx, soundForOp } from "./sfx.js";
+import { t as tr } from "../i18n.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -62,7 +63,7 @@ export class PuzzleApp extends ApplicationV2 {
     const d = this.data.definition;
     playSfx(event, { kit: d.sfxKit || undefined, themeKit: themeKit(effectiveTheme(d.theme)), ...opts });
   }
-  get title() { return this.data.definition.title || "Enigma"; }
+  get title() { return this.data.definition.title || tr("Enigma"); }
 
   setData(data) {
     this.data = data;
@@ -199,7 +200,7 @@ export class PuzzleApp extends ApplicationV2 {
     const cd = this._remaining(s.cooldownMs);
     const cdEl = this.element?.querySelector(".ef-cooldown");
     if (cdEl) {
-      if (cd > 0) cdEl.textContent = `Aguarde ${Math.ceil(cd / 1000)} s`;
+      if (cd > 0) cdEl.textContent = tr("Aguarde {0} s", { 0: Math.ceil(cd / 1000) });
       else cdEl.remove();
     }
     this.element?.querySelector(".ef-board")?.classList.toggle("ef-disabled", !!(s.solved || s.lockedOut || cd > 0));
@@ -236,12 +237,12 @@ export class PuzzleApp extends ApplicationV2 {
     if (hints) {
       const revealed = new Map((s.hints ?? []).map(x => [x.i, x.text]));
       const rows = d.hints.map((hint, i) => {
-        if (revealed.has(i)) return h("li", { class: "ef-hint revealed" }, icon("fa-solid fa-lightbulb"), " ", revealed.get(i));
+        if (revealed.has(i)) return h("li", { class: "ef-hint revealed", notr: true }, icon("fa-solid fa-lightbulb"), " ", revealed.get(i));
         if (s.solved) return null;
-        const auto = hint.afterFails > 0 ? ` · libera sozinha após ${hint.afterFails} erro${hint.afterFails > 1 ? "s" : ""}` : "";
-        const label = (hint.check === "none" ? "Pedir uma pista"
-          : hint.check === "language" ? `${CHECK_LABEL.language}: ${checkName("language", hint.key)}`
-          : `${CHECK_LABEL[hint.check]}: ${checkName(hint.check, hint.key)} (CD ${hint.dc})`) + auto;
+        const auto = hint.afterFails > 0 ? ` · ${tr("libera sozinha após {0} erro(s)", { 0: hint.afterFails })}` : "";
+        const label = (hint.check === "none" ? tr("Pedir uma pista")
+          : hint.check === "language" ? `${tr(CHECK_LABEL.language)}: ${tr(checkName("language", hint.key))}`
+          : tr("{0}: {1} (CD {2})", { 0: tr(CHECK_LABEL[hint.check]), 1: tr(checkName(hint.check, hint.key)), 2: hint.dc })) + auto;
         const row = h("li", { class: "ef-hint" },
           h("button", { type: "button", class: "ef-btn ef-btn-small", onclick: ev => { ev.preventDefault(); this.requestHint(i); } }, icon("fa-solid fa-magnifying-glass"), " ", label));
         if (game.user.isGM) row.append(h("button", { type: "button", class: "ef-btn ef-btn-small", title: "Revelar para todos sem teste", onclick: ev => { ev.preventDefault(); this.gm("gm.revealHint", { index: i }); } }, icon("fa-solid fa-eye")));
@@ -256,8 +257,8 @@ export class PuzzleApp extends ApplicationV2 {
       if (s.solved && r) {
         reward.replaceChildren(h("div", { class: "ef-reward-card" },
           r.image ? h("img", { src: r.image, alt: "" }) : null,
-          r.title ? h("h3", {}, r.title) : null,
-          r.text ? h("p", {}, r.text) : null));
+          r.title ? h("h3", { notr: true }, r.title) : null,
+          r.text ? h("p", { notr: true }, r.text) : null));
       } else reward.replaceChildren();
     }
     this._tick();
@@ -267,7 +268,7 @@ export class PuzzleApp extends ApplicationV2 {
     try {
       const res = await rpc.request("hint", { puzzleId: this.puzzleId, index, actorUuid: pickActorUuid() });
       if (res?.notice) notify("info", res.notice);
-      else if (res && !res.revealed && shouldNotify("info")) notify("info", `O teste não foi suficiente${res.total !== null && res.total !== undefined ? ` (${res.total})` : ""}.`);
+      else if (res && !res.revealed && shouldNotify("info")) notify("info", tr("O teste não foi suficiente{0}", { 0: `${res.total !== null && res.total !== undefined ? ` (${res.total})` : ""}.` }));
     } catch (err) {
       notify("warn", err.message);
     }

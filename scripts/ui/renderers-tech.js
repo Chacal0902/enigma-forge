@@ -3,6 +3,7 @@
  * mount(el, ctx) → { update(session), destroy() }
  */
 import { h, s, icon } from "./dom.js";
+import { t } from "../i18n.js";
 
 const btn = (label, onClick, extra = {}) => h("button", { type: "button", class: ["ef-btn", extra.class], title: extra.title, disabled: extra.disabled, dataset: extra.dataset, onclick: ev => { ev.preventDefault(); onClick(ev); } }, label);
 
@@ -182,7 +183,7 @@ const packets = (el, ctx) => {
   const layout = () => {
     const got = session.state.got ?? 0;
     bar.replaceChildren(...Array.from({ length: captures }, (_, i) => h("span", { class: ["ef-pk-cell", i < got && "on"] })));
-    info.textContent = `Scanner: ${Math.round(windowPct)}%. Erros: ${session.state.misses ?? 0}. Dica: depois do primeiro clique, a barra de espaço também captura.`;
+    info.textContent = t("Scanner: {0}%. Erros: {1}. Dica: depois do primeiro clique, a barra de espaço também captura.", { 0: Math.round(windowPct), 1: session.state.misses ?? 0 });
   };
   const frame = now => {
     const dt = Math.min(64, now - last); last = now;

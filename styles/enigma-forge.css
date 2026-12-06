@@ -415,3 +415,24 @@ body.ef-compact .enigma-forge .ef-prompt { padding: 4px 8px; }
 .enigma-forge .ef-board.ef-drunk-3 { animation: ef-sway 2.2s ease-in-out infinite; filter: blur(1.2px) hue-rotate(20deg); }
 @keyframes ef-sway { 0%, 100% { transform: rotate(0) translateX(0); } 25% { transform: rotate(-.8deg) translateX(-3px); } 75% { transform: rotate(.8deg) translateX(3px); } }
 .enigma-forge .ef-drunk-badge { border-color: #d9a441; color: #d9a441; }
+
+/* ---------------- v1.3: biblioteca de enigmas ---------------- */
+.enigma-forge .ef-library { display: flex; flex-direction: column; gap: 10px; padding: 10px; color: var(--ef-text); }
+.enigma-forge .ef-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.enigma-forge .ef-chip { background: var(--ef-panel-2); color: var(--ef-text); border: 1px solid var(--ef-line); border-radius: 14px; padding: 3px 12px; font-size: 13px; cursor: pointer; width: auto; line-height: 1.6; }
+.enigma-forge .ef-chip:hover { border-color: var(--ef-brass); }
+.enigma-forge .ef-chip.active { background: var(--ef-brass); color: var(--ef-primary-text, var(--ef-bg)); border-color: var(--ef-brass-2); }
+.enigma-forge .ef-library .ef-toolbar select { width: auto; }
+.enigma-forge .ef-lib-filter { flex: 1 1 160px; min-width: 120px; }
+.enigma-forge .ef-lib-count { margin: 0; }
+.enigma-forge .ef-lib-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.enigma-forge .ef-lib-card { display: flex; flex-direction: column; gap: 6px; background: var(--ef-panel); border: 1px solid var(--ef-line); border-left: 4px solid var(--ef-brass); border-radius: var(--ef-radius); padding: 10px; }
+.enigma-forge .ef-lib-card.ef-diff-easy { border-left-color: var(--ef-ok); }
+.enigma-forge .ef-lib-card.ef-diff-hard { border-left-color: var(--ef-bad); }
+.enigma-forge .ef-lib-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.enigma-forge .ef-lib-head strong { font-size: 15px; margin-right: auto; }
+.enigma-forge .ef-lib-head .ef-badge { font-size: 11px; padding: 1px 8px; }
+.enigma-forge .ef-lib-body { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.enigma-forge .ef-lib-prompt { color: var(--ef-text); opacity: .9; }
+.enigma-forge .ef-lib-meta { font-size: 12px; }
+.enigma-forge .ef-lib-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: auto; }

@@ -15,14 +15,21 @@ import { openPuzzle, registerClientEvents } from "./ui/puzzle-app.js";
 import { ManagerApp, newDraft } from "./ui/manager-app.js";
 import { EditorApp } from "./ui/editor-app.js";
 import { InterfaceApp, InterfaceMenu } from "./ui/interface-app.js";
+import { LibraryApp, importLibrary } from "./ui/library-app.js";
+import { LIBRARY } from "./data/library.js";
 import { registerInterfaceSettings, applyInterface, prefs } from "./ui/interface.js";
 import { playSfx, SFX_EVENTS } from "./ui/sfx.js";
+import { t, uiLang, clearI18nCache } from "./i18n.js";
 
 let engine = null;
 
 /** Entrada do menu de configurações: só abre o painel único (evita duas janelas com o mesmo id). */
 class ManagerMenu extends foundry.applications.api.ApplicationV2 {
   render() { ManagerApp.show(); return this; }
+}
+
+class LibraryMenu extends foundry.applications.api.ApplicationV2 {
+  render() { LibraryApp.show(); return this; }
 }
 
 function recipients(userId) {
@@ -96,33 +103,49 @@ function registerHandlers() {
 /* ------------------------------ configurações ------------------------------ */
 
 function registerSettings() {
+  game.settings.register(MODULE_ID, "language", {
+    name: t("Idioma da Forja de Enigmas"),
+    hint: t("Automático segue o idioma do Foundry (português para pt-BR, inglês para os outros)."),
+    scope: "client", config: true, type: String, default: "auto",
+    choices: { auto: t("Automático"), "pt-BR": "Português (Brasil)", en: "English" },
+    requiresReload: true,
+    onChange: () => clearI18nCache()
+  });
   game.settings.register(MODULE_ID, "gmBypass", {
-    name: "O Mestre ignora as fechaduras",
-    hint: "Com isso ligado, o Mestre abre fichas e usa itens trancados normalmente. Shift + clique numa porta trancada abre o enigma para testar.",
+    name: t("O Mestre ignora as fechaduras"),
+    hint: t("Com isso ligado, o Mestre abre fichas e usa itens trancados normalmente. Shift + clique numa porta trancada abre o enigma para testar."),
     scope: "world", config: true, type: Boolean, default: true
   });
   game.settings.register(MODULE_ID, "doorRange", {
-    name: "Alcance do atalho de porta (em quadrados)",
-    hint: "Distância máxima para o atalho “Interagir com porta trancada” encontrar uma porta.",
+    name: t("Alcance do atalho de porta (em quadrados)"),
+    hint: t("Distância máxima para o atalho “Interagir com porta trancada” encontrar uma porta."),
     scope: "world", config: true, type: Number, default: 2, range: { min: 1, max: 10, step: 1 }
   });
   game.settings.register(MODULE_ID, "alcoholEffects", {
-    name: "Embriaguez atrapalha os enigmas (Alcohol system)",
-    hint: "Com o módulo Alcohol system for DnD 5e ativo, personagens embriagados veem o enigma balançar e embaçar, e têm uma janela menor nas gazuas e nos pacotes.",
+    name: t("Embriaguez atrapalha os enigmas (Alcohol system)"),
+    hint: t("Com o módulo Alcohol system for DnD 5e ativo, personagens embriagados veem o enigma balançar e embaçar, e têm uma janela menor nas gazuas e nos pacotes."),
     scope: "world", config: true, type: Boolean, default: true
   });
   game.settings.registerMenu(MODULE_ID, "manager", {
-    name: "Painel de enigmas",
-    label: "Abrir o painel",
-    hint: "Criar, editar e gerenciar enigmas.",
+    name: t("Painel de enigmas"),
+    label: t("Abrir o painel"),
+    hint: t("Criar, editar e gerenciar enigmas."),
     icon: "fa-solid fa-dungeon",
     type: ManagerMenu,
     restricted: true
   });
+  game.settings.registerMenu(MODULE_ID, "library", {
+    name: t("Biblioteca de enigmas"),
+    label: t("Abrir a biblioteca"),
+    hint: t("Enigmas prontos para usar. Importe um ou vários: eles entram no seu painel e podem ser editados à vontade."),
+    icon: "fa-solid fa-book-atlas",
+    type: LibraryMenu,
+    restricted: true
+  });
 
   game.keybindings.register(MODULE_ID, "nearestDoor", {
-    name: "Interagir com porta trancada próxima",
-    hint: "Abre o enigma da porta trancada mais próxima do seu token.",
+    name: t("Interagir com porta trancada próxima"),
+    hint: t("Abre o enigma da porta trancada mais próxima do seu token."),
     editable: [],
     onDown: () => {
       const range = game.settings.get(MODULE_ID, "doorRange") ?? 2;
@@ -133,12 +156,12 @@ function registerSettings() {
     }
   });
   game.keybindings.register(MODULE_ID, "openInterface", {
-    name: "Personalizar interface da Forja de Enigmas",
+    name: t("Personalizar interface da Forja de Enigmas"),
     editable: [],
     onDown: () => { InterfaceApp.show(); return true; }
   });
   game.keybindings.register(MODULE_ID, "openManager", {
-    name: "Abrir o painel de enigmas (Mestre)",
+    name: t("Abrir o painel de enigmas (Mestre)"),
     editable: [],
     restricted: true,
     onDown: () => { ManagerApp.show(); return true; }
@@ -156,7 +179,7 @@ function registerEnricher() {
       a.className = "ef-inline content-link";
       a.dataset.puzzleId = match[1];
       a.innerHTML = '<i class="fa-solid fa-puzzle-piece"></i> ';
-      a.append(document.createTextNode(match[2] ?? "Enigma"));
+      a.append(document.createTextNode(match[2] ?? t("Enigma")));
       return a;
     }
   });
@@ -177,7 +200,7 @@ function registerSceneControl() {
     try {
       const tool = {
         name: "enigma-forge",
-        title: "Forja de Enigmas",
+        title: t("Forja de Enigmas"),
         icon: "fa-solid fa-dungeon",
         button: true,
         visible: true,
@@ -208,6 +231,10 @@ function buildApi() {
     open: (id, opts) => openPuzzle(id, opts),
     manager: () => ManagerApp.show(),
     interface: () => InterfaceApp.show(),
+    library: () => LibraryApp.show(),
+    libraryList: () => LIBRARY.map(e => ({ id: e.id, type: e.type, category: e.category, difficulty: e.difficulty, name: e[uiLang()]?.name ?? e.pt.name })),
+    importLibrary: (ids, lang) => importLibrary(Array.isArray(ids) ? ids : [ids], lang ? { lang } : undefined),
+    language: () => uiLang(),
     prefs: () => prefs(),
     applyInterface: () => applyInterface(),
     sound: (event, opts) => playSfx(event, { force: true, ...opts }),

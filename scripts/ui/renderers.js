@@ -9,6 +9,7 @@ import { h, s, icon } from "./dom.js";
 import { parseLaserGrid, simulateLasers, pipesPowered } from "../logic/types-engine.js";
 import { RUNES } from "../logic/types-lock.js";
 import { TECH_RENDERERS } from "./renderers-tech.js";
+import { t } from "../i18n.js";
 
 /** Renderizador que redesenha tudo a cada atualização (para puzzles pequenos). */
 const simple = render => (el, ctx) => {
@@ -271,8 +272,8 @@ const scales = simple((ctx, sess) => {
       h("div", { class: "ef-scale-beam", style: { transform: `rotate(${tilt}deg)` } }, h("span", { class: "ef-pan left" }), h("span", { class: "ef-pan right" })),
       h("div", { class: "ef-scale-post" })),
     h("div", { class: "ef-scale-info" },
-      showTotal ? h("span", {}, `Na balança: ${total} ${unit}`) : null,
-      target !== null ? h("span", {}, `Alvo: ${target} ${unit}`) : null),
+      showTotal ? h("span", {}, t("Na balança: {0} {1}", { 0: total, 1: unit })) : null,
+      target !== null ? h("span", {}, t("Alvo: {0} {1}", { 0: target, 1: unit })) : null),
     h("div", { class: "ef-weights" }, items.map((it, i) =>
       btn([it.label, it.w !== null ? h("small", {}, ` (${it.w} ${unit})`) : null], () => ctx.send({ op: "toggle", i }), { class: ["ef-weight", on[i] && "on"] }))));
 });
@@ -395,7 +396,7 @@ const dust = (el, ctx) => {
   const drawAll = () => {
     for (let i = 0; i < cols * rows; i++) drawCell(i);
     const done = cleared.filter(b => b === "1").length / (cols * rows) * 100;
-    pct.textContent = `${Math.floor(done)}% limpo (precisa de ${threshold}%)`;
+    pct.textContent = t("{0}% limpo (precisa de {1}%)", { 0: Math.floor(done), 1: threshold });
   };
   const wipeAt = ev => {
     const rect = canvas.getBoundingClientRect();
@@ -502,7 +503,7 @@ const lockpick = (el, ctx) => {
     zoneEl.style.width = `${windowPct}%`;
     const set = session.state.set ?? 0;
     pinsEl.replaceChildren(...Array.from({ length: pins }, (_, i) => h("span", { class: ["ef-pin", i < set && "set"] })));
-    info.textContent = `Janela de acerto: ${Math.round(windowPct)}%. Gazuas quebradas: ${session.state.broken ?? 0}.`;
+    info.textContent = t("Janela de acerto: {0}%. Gazuas quebradas: {1}.", { 0: Math.round(windowPct), 1: session.state.broken ?? 0 });
   };
   const frame = now => {
     const dt = Math.min(64, now - last); last = now;

@@ -12,6 +12,7 @@ import { choicesFor } from "../foundry/dnd5e.js";
 import { h, icon } from "./dom.js";
 import { THEMES, SFX_KITS, prefs } from "./interface.js";
 import { playSfx } from "./sfx.js";
+import { t as tr } from "../i18n.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -69,7 +70,7 @@ export class EditorApp extends ApplicationV2 {
     this.warnings = [];
   }
 
-  get title() { return `Editar enigma: ${this.draft.name || "(sem nome)"}`; }
+  get title() { return tr("Editar enigma: {0}", { 0: this.draft.name || tr("(sem nome)") }); }
 
   async _renderHTML() {
     const type = getType(this.draft.type);
@@ -227,7 +228,7 @@ export class EditorApp extends ApplicationV2 {
       this.errors = [];
       this.warnings = warnings;
       for (const w of warnings) notify("warn", w);
-      notify("info", `“${def.name}” salvo.`);
+      notify("info", tr("“{0}” salvo.", { 0: def.name }));
       this.render();
       return true;
     } catch (err) {
@@ -241,7 +242,7 @@ export class EditorApp extends ApplicationV2 {
 
   _tab_general(type) {
     return h("div", { class: "ef-section" },
-      h("p", { class: "ef-type-line" }, icon(type?.icon ?? "fa-solid fa-puzzle-piece"), " ", h("strong", {}, type?.label ?? this.draft.type), ` · ${FAMILIES[type?.family] ?? ""}`),
+      h("p", { class: "ef-type-line" }, icon(type?.icon ?? "fa-solid fa-puzzle-piece"), " ", h("strong", {}, type?.label ?? this.draft.type), " · ", FAMILIES[type?.family] ?? ""),
       h("p", { class: "ef-muted" }, type?.description ?? ""),
       this._input("name", "text", "Nome (só o Mestre vê)"),
       this._input("title", "text", "Título da janela (os jogadores veem)"),
