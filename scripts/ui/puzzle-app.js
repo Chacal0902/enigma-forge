@@ -120,7 +120,8 @@ export class PuzzleApp extends ApplicationV2 {
           perUser: this.data.perUser ?? {},
           session: this.data.session,
           isGM: game.user.isGM,
-          send: (action, opts) => this.send(action, opts)
+          send: (action, opts) => this.send(action, opts),
+          sfx: ev => this.sfx(ev)
         });
       } catch (err) {
         log.error("Falha ao desenhar o puzzle", err);
@@ -144,7 +145,7 @@ export class PuzzleApp extends ApplicationV2 {
     OPEN_APPS.delete(this.puzzleId);
   }
 
-  async send(action, { quiet = false } = {}) {
+  async send(action, { quiet = false, rethrow = false } = {}) {
     const s = this.data.session;
     if (s.solved || s.lockedOut) return null;
     if (action?.op && !(action.op === "submit" && action.text !== undefined)) this.sfx(soundForOp(action.op));
@@ -154,6 +155,8 @@ export class PuzzleApp extends ApplicationV2 {
       return res;
     } catch (err) {
       if (!quiet) { this.sfx("locked"); notify("warn", err.message); }
+      else if (rethrow) this.sfx("error");
+      if (rethrow) throw err;
       return null;
     }
   }

@@ -403,6 +403,130 @@ export const LIBRARY = [
       hints: [{ text: "The alphabet was flipped: A becomes Z, B becomes Y.", check: "tool", key: "thief", dc: 14 }],
       reward: { title: "Message understood", text: "Now you know where the guild will meet." }
     }
+  },
+
+  /* ------------------------------ novos na v1.4 ------------------------------ */
+  {
+    id: "lib-bell-tower", category: "classic", difficulty: "easy", type: "sequence",
+    base: { config: { strict: true, showProgress: true, demo: 2 }, rules: { maxAttempts: 0 } },
+    pt: {
+      name: "Torre dos sinos", title: "A melodia do sineiro",
+      prompt: "<p>O velho sineiro toca uma melodia e pede que vocês a repitam. Clique em <b>Ver a sequência</b> para ouvir de novo (ele só tem paciência para duas vezes).</p>",
+      config: { symbols: ["🔔 Sino grave", "🔔 Sino médio", "🔔 Sino agudo", "🔔 Sininho"] },
+      secret: { order: "🔔 Sino grave, 🔔 Sino agudo, 🔔 Sino médio, 🔔 Sino agudo, 🔔 Sininho" },
+      reward: { title: "A torre canta", text: "Os sinos tocam sozinhos e a porta da torre se abre." }
+    },
+    en: {
+      name: "Bell tower", title: "The bell ringer's tune",
+      prompt: "<p>The old bell ringer plays a tune and asks you to repeat it. Click <b>Show the sequence</b> to hear it again (he only has patience for twice).</p>",
+      config: { symbols: ["🔔 Low bell", "🔔 Middle bell", "🔔 High bell", "🔔 Tiny bell"] },
+      secret: { order: "🔔 Low bell, 🔔 High bell, 🔔 Middle bell, 🔔 High bell, 🔔 Tiny bell" },
+      reward: { title: "The tower sings", text: "The bells ring on their own and the tower door opens." }
+    }
+  },
+  {
+    id: "lib-gem-lock", category: "classic", difficulty: "medium", type: "colorcode",
+    base: { theme: "arcano", config: { length: 4, repeat: false, guesses: 8 }, secret: { code: "" }, rules: { maxAttempts: 3 } },
+    pt: {
+      name: "Fechadura das gemas", title: "Quatro encaixes",
+      prompt: "<p>A porta do tesouro tem quatro encaixes e uma bolsa de gemas. Cada vez que vocês encaixam quatro, pequenas luzes contam quantas estão certas.</p>",
+      config: { symbols: ["Rubi", "Safira", "Esmeralda", "Topázio", "Ametista", "Âmbar"] },
+      hints: [{ text: "Um ponto cheio é gema certa no lugar certo; um ponto vazado é gema certa no lugar errado.", afterFails: 1 }],
+      reward: { title: "As gemas brilham juntas", text: "A porta do tesouro desliza para o lado." }
+    },
+    en: {
+      name: "Gem lock", title: "Four sockets",
+      prompt: "<p>The treasure door has four sockets and a pouch of gems. Each time you fit four, small lights count how many are right.</p>",
+      config: { symbols: ["Ruby", "Sapphire", "Emerald", "Topaz", "Amethyst", "Amber"] },
+      hints: [{ text: "A full dot is the right gem in the right place; a hollow dot is the right gem in the wrong place.", afterFails: 1 }],
+      reward: { title: "The gems shine together", text: "The treasure door slides aside." }
+    }
+  },
+  {
+    id: "lib-catacomb-maze", category: "dungeon", difficulty: "medium", type: "maze",
+    base: { theme: "sombrio", config: { width: 8, height: 8, fog: true, stepSlack: 30, bumpFails: false, marker: "🕯" }, rules: { maxAttempts: 3 } },
+    pt: {
+      name: "Catacumbas escuras", title: "Siga a vela",
+      prompt: "<p>As catacumbas estão no escuro. Só dá para ver as paredes por onde a vela já passou. Achem a saída antes que a vela acabe.</p>",
+      hints: [{ text: "Mantenha a mão direita na parede e você sempre acha a saída.", check: "skill", key: "sur", dc: 12 }],
+      reward: { title: "Ar fresco!", text: "Uma escada sobe para a luz do dia." },
+      consequences: { failure: [chat("A vela apaga por um instante e vocês voltam a ouvir passos atrás de vocês…")] }
+    },
+    en: {
+      name: "Dark catacombs", title: "Follow the candle",
+      prompt: "<p>The catacombs are pitch black. You can only see the walls where the candle has already been. Find the exit before the candle burns out.</p>",
+      hints: [{ text: "Keep your right hand on the wall and you will always find the exit.", check: "skill", key: "sur", dc: 12 }],
+      reward: { title: "Fresh air!", text: "A staircase climbs up into daylight." },
+      consequences: { failure: [chat("The candle flickers out for a moment and you hear footsteps behind you…")] }
+    }
+  },
+  {
+    id: "lib-tower-of-ages", category: "arcane", difficulty: "medium", type: "hanoi",
+    base: { theme: "arcano", config: { discs: 4, target: "2", slack: 10 }, rules: { maxAttempts: 0 } },
+    pt: {
+      name: "Pilares das eras", title: "Mova os anéis do tempo",
+      prompt: "<p>Quatro anéis de pedra estão empilhados no pilar da esquerda. A inscrição diz: <i>“Leve as eras ao pilar do amanhã, e nunca ponha uma era maior sobre uma menor.”</i></p>",
+      config: { labels: ["Hoje", "Ontem", "Antigo", "Primordial"] },
+      hints: [{ text: "Com 4 anéis, o primeiro movimento do anel menor vai para o pilar do meio.", check: "ability", key: "int", dc: 13 }],
+      reward: { title: "O tempo se alinha", text: "Os pilares brilham e um portal de areia se abre." }
+    },
+    en: {
+      name: "Pillars of ages", title: "Move the rings of time",
+      prompt: "<p>Four stone rings are stacked on the left pillar. The inscription reads: <i>“Carry the ages to tomorrow's pillar, and never place a greater age upon a lesser one.”</i></p>",
+      config: { labels: ["Today", "Yesterday", "Ancient", "Primordial"] },
+      hints: [{ text: "With 4 rings, the smallest ring's first move goes to the middle pillar.", check: "ability", key: "int", dc: 13 }],
+      reward: { title: "Time aligns", text: "The pillars glow and a portal of sand opens." }
+    }
+  },
+  {
+    id: "lib-healer-draught", category: "city", difficulty: "medium", type: "alchemy",
+    base: { theme: "floresta", config: { maxDoses: 5, showTarget: true }, secret: { target: "4, 3, 1" }, rules: { maxAttempts: 4 } },
+    pt: {
+      name: "Poção da curandeira", title: "A receita incompleta",
+      prompt: "<p>A curandeira da vila adoeceu e deixou a receita pela metade. Misture os ingredientes até a poção ficar exatamente como ela anotou.</p>",
+      config: { props: "Vigor, Calma, Amargor", ingredients: ["Folha de hortelã = 1, 1, 0", "Mel silvestre = 0, 1, -1", "Raiz de gengibre = 2, 0, 1", "Casca de salgueiro = 0, 1, 1"] },
+      hints: [{ text: "O gengibre dá muito vigor, mas deixa amargo.", check: "tool", key: "herb", dc: 12 }],
+      reward: { title: "A poção está pronta", text: "A curandeira bebe e recupera a cor. Ela promete uma recompensa." }
+    },
+    en: {
+      name: "The healer's draught", title: "The unfinished recipe",
+      prompt: "<p>The village healer fell ill and left her recipe half-written. Mix the ingredients until the potion matches exactly what she noted.</p>",
+      config: { props: "Vigor, Calm, Bitterness", ingredients: ["Mint leaf = 1, 1, 0", "Wild honey = 0, 1, -1", "Ginger root = 2, 0, 1", "Willow bark = 0, 1, 1"] },
+      hints: [{ text: "Ginger gives a lot of vigor, but makes it bitter.", check: "tool", key: "herb", dc: 12 }],
+      reward: { title: "The potion is ready", text: "The healer drinks it and her color returns. She promises a reward." }
+    }
+  },
+  {
+    id: "lib-noble-lock", category: "city", difficulty: "hard", type: "lockpick",
+    base: { theme: "steampunk", config: { mode: "rotate", level: "hard", stages: 2, useDex: true, useTools: true, useSleight: true, resetOnBreak: true }, rules: { maxAttempts: 4 } },
+    pt: {
+      name: "Fechadura do nobre", title: "Dois cilindros de latão",
+      prompt: "<p>A porta do escritório do nobre tem uma fechadura anã de dois cilindros. Posicione a gazua e gire com cuidado: forçar no ponto errado entorta a gazua.</p>",
+      reward: { title: "Clique… clique!", text: "Os dois cilindros cedem e a porta abre sem barulho." },
+      consequences: { lockout: [chat("Um guarda ouviu o barulho de metal e vem conferir!")] }
+    },
+    en: {
+      name: "The noble's lock", title: "Two brass cylinders",
+      prompt: "<p>The noble's study door has a two-cylinder dwarven lock. Place the pick and turn carefully: forcing it at the wrong spot bends the pick.</p>",
+      reward: { title: "Click… click!", text: "Both cylinders give way and the door opens silently." },
+      consequences: { lockout: [chat("A guard heard the scrape of metal and is coming to check!")] }
+    }
+  },
+  {
+    id: "lib-colony-mainframe", category: "scifi", difficulty: "hard", type: "terminal",
+    base: { theme: "terminal", config: { wordLength: 7, count: 12, tries: 5, scrubs: 1, newPassword: true, inputMode: "type", allowAny: true }, secret: { password: "" }, rules: { maxAttempts: 3 } },
+    pt: {
+      name: "Servidor da colônia", title: "Linha de comando",
+      prompt: "<p>O servidor da colônia só aceita comandos digitados. A memória mostra algumas palavras, mas vocês podem tentar qualquer palavra com o tamanho certo. Digite <b>ajuda</b> no terminal para ver os comandos.</p>",
+      config: { header: "COLONIA-7 · NUCLEO CENTRAL" },
+      reward: { title: "Acesso de administrador", text: "As portas de emergência da colônia destravam." }
+    },
+    en: {
+      name: "Colony mainframe", title: "Command line",
+      prompt: "<p>The colony mainframe only accepts typed commands. The memory shows a few words, but you can try any word of the right length. Type <b>help</b> in the terminal to see the commands.</p>",
+      config: { header: "COLONY-7 · CENTRAL CORE" },
+      reward: { title: "Administrator access", text: "The colony's emergency doors unlock." }
+    }
   }
 ];
 

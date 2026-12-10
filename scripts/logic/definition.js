@@ -130,7 +130,8 @@ export function normalizeDefinition(raw, { rng = null } = {}) {
     inscriptions: [],
     consequences: { success: [], failure: [], lockout: [] },
     reward: {},
-    targets: []
+    targets: [],
+    access: { mode: "all", users: [] }
   };
   if (!def.id) errors.push("O puzzle precisa de um id.");
 
@@ -162,6 +163,12 @@ export function normalizeDefinition(raw, { rng = null } = {}) {
   const rw = isPlainObject(raw.reward) ? raw.reward : {};
   def.reward = { title: str(rw.title, { max: 160 }).trim(), text: str(rw.text, { max: 5000 }), image: str(rw.image, { max: 500 }).trim() };
   def.targets = list(raw.targets, { max: 50, itemMax: 300 });
+  const ac = isPlainObject(raw.access) ? raw.access : {};
+  def.access = {
+    mode: oneOf(ac.mode, ["all", "users"], "all"),
+    users: list(ac.users, { max: 50, itemMax: 64 }).map(u => u.replace(/[^A-Za-z0-9_-]/g, "")).filter(Boolean)
+  };
+  if (def.access.mode === "users" && !def.access.users.length) warn("O enigma está restrito a jogadores escolhidos, mas nenhum jogador foi escolhido: só o Mestre consegue abrir.");
 
   try {
     type.normalize(def, warn, rng ?? makeRng(randomSeed()));
@@ -197,6 +204,7 @@ export function publicDefinition(def) {
       scope: def.rules.scope,
       closeOnSolve: def.rules.closeOnSolve
     },
+    restricted: def.access?.mode === "users",
     hints: def.hints.map(h => ({ check: h.check, key: h.key, dc: h.dc, afterFails: h.afterFails ?? 0 }))
   };
 }

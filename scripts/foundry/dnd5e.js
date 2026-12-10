@@ -24,7 +24,7 @@ export function resolveActor(user, actorUuid) {
 
 /** Atributos usados pelos minigames de revelação. */
 export function actorStats(actor) {
-  if (!actor) return { str: 0, dex: 0, int: 0, wis: 0, thief: 0, tools: {}, drunk: 0 };
+  if (!actor) return { str: 0, dex: 0, int: 0, wis: 0, thief: 0, slt: 0, tools: {}, skills: {}, drunk: 0 };
   const sys = actor.system ?? {};
   const mod = k => Number(sys.abilities?.[k]?.mod) || 0;
   // Proficiência em todas as ferramentas (inclui as criadas pelo Custom D&D 5e).
@@ -33,7 +33,10 @@ export function actorStats(actor) {
     const m = Number(t?.prof?.multiplier ?? t?.value ?? 0) || 0;
     tools[k] = Math.max(0, Math.min(2, m));
   }
-  return { str: mod("str"), dex: mod("dex"), int: mod("int"), wis: mod("wis"), thief: tools.thief ?? 0, tools, drunk: drunkLevel(actor) };
+  // Proficiência em perícias (0, 0.5, 1 ou 2): Prestidigitação ajuda a girar a gazua.
+  const skills = {};
+  for (const [k, sk] of Object.entries(sys.skills ?? {})) skills[k] = Math.max(0, Math.min(2, Number(sk?.value ?? sk?.proficient ?? 0) || 0));
+  return { str: mod("str"), dex: mod("dex"), int: mod("int"), wis: mod("wis"), thief: tools.thief ?? 0, slt: skills.slt ?? 0, tools, skills, drunk: drunkLevel(actor) };
 }
 
 /**

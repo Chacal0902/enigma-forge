@@ -63,7 +63,7 @@ Os sons são gerados pelo próprio módulo (sem arquivos de terceiros) e respeit
 
 ## 2.1 Biblioteca de enigmas prontos (novo na v1.3)
 
-Clique em **Biblioteca** no painel do Mestre. São **29 enigmas prontos**, que cobrem os 23 tipos, em cinco categorias: **Fantasia clássica**, **Masmorras e armadilhas**, **Magia e mistério**, **Ficção científica** e **Taverna e cidade**. Cada cartão mostra o tipo, a família, a dificuldade (Fácil, Médio, Difícil), o começo do texto, quantas pistas e tentativas tem e o tempo limite.
+Clique em **Biblioteca** no painel do Mestre. São **36 enigmas prontos**, que cobrem os 27 tipos, em cinco categorias: **Fantasia clássica**, **Masmorras e armadilhas**, **Magia e mistério**, **Ficção científica** e **Taverna e cidade**. Cada cartão mostra o tipo, a família, a dificuldade (Fácil, Médio, Difícil), o começo do texto, quantas pistas e tentativas tem e o tempo limite.
 
 - **Importar** traz um enigma para o seu painel. **Importar todos desta categoria** (ou **Importar todos**, sem filtro) traz vários de uma vez.
 - Os textos entram **no idioma atual da interface** (português ou inglês). Depois de importado, o enigma é seu: edite à vontade, tranque portas, troque o tema.
@@ -75,14 +75,27 @@ Pela API: `EnigmaForge.library()`, `EnigmaForge.libraryList()` e `await EnigmaFo
 
 ## 2.2 Idiomas (novo na v1.3)
 
-A interface inteira existe em **português** e **inglês**: painel, editor, as janelas dos 23 tipos, avisos, mensagens de erro, configurações e a janela de personalizar. Cada pessoa escolhe o próprio idioma em *Configurações do módulo → Idioma da Forja de Enigmas*. O texto que o Mestre escreve nos enigmas (títulos, charadas, pistas) não é traduzido. Há um guia em inglês em [GUIDE.en.md](GUIDE.en.md).
+A interface inteira existe em **português** e **inglês**: painel, editor, as janelas dos 27 tipos, avisos, mensagens de erro, configurações e a janela de personalizar. Cada pessoa escolhe o próprio idioma em *Configurações do módulo → Idioma da Forja de Enigmas*. O texto que o Mestre escreve nos enigmas (títulos, charadas, pistas) não é traduzido. Há um guia em inglês em [GUIDE.en.md](GUIDE.en.md).
+
+---
+
+## 2.3 Distribuir: quem vê o enigma e como ele chega aos jogadores (novo na v1.4)
+
+No painel, o botão **Distribuir** (ícone de compartilhar) de cada enigma abre uma janela com quatro partes:
+
+1. **Quem pode abrir:** *Todos os jogadores* ou *Só os jogadores escolhidos* (marque os jogadores e clique em *Salvar quem pode abrir*). Vale para todos os jeitos de abrir: portas, itens, objetos, links e o botão de mostrar. A trava é conferida pelo Mestre: quem não está na lista recebe "Este enigma não está disponível para você", mesmo que tente por uma macro. O Mestre sempre abre. No painel, enigmas restritos ganham um cadeado de usuário.
+2. **Mostrar agora:** *Mostrar a todos* abre a janela na tela de todos os jogadores conectados (só dos que podem abrir, se estiver restrito). Ou marque alguns jogadores e use *Mostrar só aos marcados*.
+3. **Como item no inventário:** marque os personagens, dê nome, imagem e descrição, e clique em *Entregar aos marcados*. O personagem recebe um item (tipo tesouro). **Usar o item** (ou o botão *Interagir* que aparece no topo da ficha do item, ou o link *Examinar* na descrição) abre o enigma em vez de usar o item. Opção *O item some do inventário quando o enigma for resolvido* (no progresso individual, some só de quem resolveu). Se o enigma for restrito e o dono do personagem não puder abrir, a janela avisa. Os itens entregues aparecem listados, com botão para remover.
+4. **Como objeto na cena:** escolha imagem, tamanho (em quadrados) e **alcance** (quantos quadrados o token do jogador pode estar do objeto; 0 = qualquer distância) e clique em *Colocar na cena atual*. Um tile aparece no centro da tela; mova e redimensione como quiser. O jogador **clica no objeto** com o token selecionado perto o bastante para abrir o enigma (o cursor vira uma mãozinha em cima dele). Também funciona o atalho de teclado *Interagir com porta trancada ou objeto próximo*. Opções: *Esconder quando resolvido* (progresso compartilhado) e *Começar escondido*. Os objetos aparecem listados, com botões para ir até ele, esconder/revelar e remover.
+
+Pela API: `EnigmaForge.distribute(id)`, `await EnigmaForge.giveItem(id, [actorUuid], { name, img, text, consumeOnSolve })` e `await EnigmaForge.placeObject(id, { img, size, range, hideOnSolve, hidden, x, y })`.
 
 ---
 
 ## 3. Painel de enigmas (Mestre)
 
 - **Novo enigma:** escolha o tipo na lista e clique em *Novo enigma*. O editor abre; nada é gravado até você salvar.
-- Em cada linha: **Abrir/testar**, **Mostrar aos jogadores** (abre a janela para todos), **Editar**, **Reiniciar progresso**, **Duplicar** e **Apagar**.
+- Em cada linha: **Abrir/testar**, **Mostrar aos jogadores** (abre a janela para todos), **Distribuir** (veja a seção 2.3), **Editar**, **Reiniciar progresso**, **Duplicar** e **Apagar**.
 - **Detalhes (seta):**
   - *Trancar portas selecionadas*: selecione portas na camada de paredes e clique.
   - *Copiar link para journal*: copia `@Enigma[id]{Título}`.
@@ -168,50 +181,62 @@ Edição avançada e cópia rápida. Mostra a solução, então não compartilhe
 | **Journal** | O journal inteiro fica coberto. |
 | **Página de journal** | Só aquela página fica coberta dentro do journal. |
 | **Link em texto** | `@Enigma[id]{Abrir o cofre}` em qualquer journal, item ou mensagem vira um botão. |
+| **Item de enigma** (v1.4) | Um item no inventário que abre o enigma quando usado. Veja a seção 2.3. |
+| **Objeto na cena** (v1.4) | Um tile que o jogador clica, com o token perto, para abrir o enigma. Veja a seção 2.3. |
 | **Região** | Use o comportamento nativo *Executar script* da região com: `EnigmaForge.open("ID_DO_ENIGMA")`. |
 
 ---
 
-## 6. Os 23 tipos de enigma
+## 6. Os 27 tipos de enigma
 
 ### Fechaduras
-1. **Teclado (PIN/código):** teclas com os símbolos que você quiser (números, letras, runas). Opção de esconder o que foi digitado.
+1. **Teclado (PIN/código):** teclas com os símbolos que você quiser (números, letras, runas). Opção de esconder o que foi digitado. Na v1.4 dá para digitar pelo teclado do computador (Backspace apaga, Enter abre); vale para a última janela de teclado aberta ou clicada.
 2. **Senha / enigma de texto:** várias respostas aceitas. Ignora maiúsculas, acentos e pontuação (tudo configurável). Ideal para charadas.
 3. **Múltipla escolha:** uma ou várias corretas. Opção de embaralhar a ordem.
-4. **Cifra:** você escreve a mensagem e o módulo cifra: **César**, **Atbash**, **Vigenère** (palavra-chave), **substituição aleatória** ou **runas**. Pode dar algumas letras como pista e mostrar um alfabeto de apoio.
-5. **Discos:** três estilos: **cryptex** (rolos), **anéis concêntricos** (giram com animação) e **estátuas giratórias** (setas). Opção de **discos acoplados**: girar um também gira o próximo.
+4. **Cifra:** você escreve a mensagem e o módulo cifra: **César**, **Atbash**, **Vigenère** (palavra-chave), **substituição aleatória** ou **runas**. Pode dar algumas letras como pista e mostrar um alfabeto de apoio. Na v1.4 o jogador tem um **rascunho**: anota "esta letra vira aquela" e vê a mensagem parcialmente decifrada.
+5. **Discos:** três estilos: **cryptex** (rolos), **anéis concêntricos** (giram com animação) e **estátuas giratórias** (setas). Opção de **discos acoplados**: girar um também gira o próximo. Na v1.4, a rodinha do mouse gira os discos e as estátuas.
 6. **Interruptores e alavancas:** modo livre (acertar o padrão) ou **apaga-luzes** (cada alavanca vira também as vizinhas). No apaga-luzes, o módulo só gera posições iniciais que têm solução.
-7. **Sequência de símbolos:** placas, sinos, runas na ordem certa. Modo rígido: errar um passo falha na hora.
+7. **Sequência de símbolos:** placas, sinos, runas na ordem certa. Modo rígido: errar um passo falha na hora. Novo na v1.4: **modo memória** (como o jogo de repetir as luzes): os botões acendem na ordem certa quando o jogador pede, um número limitado de vezes.
+8. **Código das cores** (novo na v1.4): monte a combinação de pedras coloridas. A cada palpite a fechadura mostra quantas estão na cor e no lugar certos (ponto cheio) e quantas têm a cor certa no lugar errado (ponto vazado). Combinação fixa ou sorteada (com ou sem repetição). Quando os palpites da rodada acabam, conta um erro e a rodada recomeça.
 
 ### Motor de puzzles
-8. **Blocos deslizantes:** 3×3 a 5×5, com números ou uma imagem. Sempre tem solução.
-9. **Ordenar peças / anagrama:** letras, palavras ou linhas embaralhadas. O jogador troca duas de lugar.
-10. **Espelhos e lasers:** grade desenhada em texto:
+9. **Blocos deslizantes:** 3×3 a 5×5, com números ou uma imagem. Sempre tem solução. Na v1.4, o botão *Ver como fica pronto* mostra a imagem montada.
+10. **Ordenar peças / anagrama:** letras, palavras ou linhas embaralhadas. O jogador troca duas de lugar.
+11. **Espelhos e lasers:** grade desenhada em texto:
     ```
     >..R..
     .#....
     ...L.T
     ```
     `>` `<` `^` `v` fonte de luz, `T` cristal-alvo, `#` parede, `/` `\` espelho fixo, `R`/`L` espelho giratório. O editor **recusa grades sem solução** (até 16 espelhos giratórios). O feixe aparece ao vivo.
-11. **Balança / placas de peso:** objetos com pesos e um peso alvo, que pode ficar oculto (placa de pressão secreta). O editor recusa alvos impossíveis.
-12. **Circuito arcano:** gire as peças até a energia da pedra central chegar a todas as runas. Gerado sempre com solução.
-13. **Quadrado de runas (sudoku):** 4×4, 6×6 ou 9×9, com números ou símbolos. Gerado automaticamente ou com grade sua (o editor confere se tem solução). Qualquer preenchimento válido vale.
+12. **Balança / placas de peso:** objetos com pesos e um peso alvo, que pode ficar oculto (placa de pressão secreta). O editor recusa alvos impossíveis.
+13. **Circuito arcano:** gire as peças até a energia da pedra central chegar a todas as runas. Gerado sempre com solução.
+14. **Quadrado de runas (sudoku):** 4×4, 6×6 ou 9×9, com números ou símbolos. Gerado automaticamente ou com grade sua (o editor confere se tem solução). Qualquer preenchimento válido vale.
+15. **Labirinto** (novo na v1.4): leve o marcador da entrada até a saída pelas setas da tela ou do teclado (ou W A S D). Cada sessão gera um labirinto novo (4×4 a 14×14), sempre com saída. Com **névoa**, as paredes só aparecem nas casas por onde o grupo passou. Opções: limite de passos além do caminho mais curto (ao passar, conta um erro e volta à entrada) e bater na parede contar como erro.
+16. **Torres (discos e pilares)** (novo na v1.4): leve todos os discos (3 a 7) para o pilar marcado, movendo só o de cima e nunca um maior sobre um menor. Pode dar nomes aos discos e limitar os movimentos além do mínimo.
+17. **Mistura alquímica** (novo na v1.4): cada ingrediente muda as propriedades da poção (ex.: Calor, Brilho, Essência). Coloque doses no caldeirão até acertar exatamente os valores pedidos e despeje. Valores visíveis ou só nas pistas. O editor recusa alvos que nenhuma mistura alcança.
 
 ### Revelações
-14. **Quebrar o selo:** golpes no lacre. Opção de somar o modificador de **Força** do personagem.
-15. **Limpar a poeira:** arraste o mouse para revelar a imagem. Todos limpam juntos e veem ao vivo.
-16. **Traçar o círculo mágico:** pentagrama, hexagrama, heptagrama, triângulo, quadrado cruzado ou forma própria. Guia visível ou forma secreta. Traço errado desfaz o desenho (opcionalmente conta como falha).
-17. **Pares de runas:** jogo da memória. As posições ficam só no Mestre: o jogador só recebe a runa de uma pedra quando a vira.
-18. **Gazuas:** prenda cada pino no momento certo. A janela de acerto cresce com a **Destreza** (3% por ponto) e com a proficiência em **Ferramentas de Ladrão** (6%, ou 12% com especialização). Gazua quebrada conta como tentativa (pode disparar armadilha). Personagens embriagados (Alcohol system) têm a janela 4% menor por nível.
+18. **Quebrar o selo:** golpes no lacre. Opção de somar o modificador de **Força** do personagem.
+19. **Limpar a poeira:** arraste o mouse para revelar a imagem. Todos limpam juntos e veem ao vivo.
+20. **Traçar o círculo mágico:** pentagrama, hexagrama, heptagrama, triângulo, quadrado cruzado ou forma própria. Guia visível ou forma secreta. Traço errado desfaz o desenho (opcionalmente conta como falha).
+21. **Pares de runas:** jogo da memória. As posições ficam só no Mestre: o jogador só recebe a runa de uma pedra quando a vira. Na v1.4: **espiadas** (0 a 3), que mostram todas as pedras por alguns segundos.
+22. **Gazuas** (duas versões na v1.4):
+    - **Pinos:** prenda cada pino no momento certo. A janela de acerto cresce com a **Destreza** (3% por ponto) e com a proficiência em **Ferramentas de Ladrão** (6%, ou 12% com especialização). Gazua quebrada conta como tentativa (pode disparar armadilha). Personagens embriagados (Alcohol system) têm a janela 4% menor por nível.
+    - **Girar a gazua** (nova): mova o mouse (ou as setas, com Shift para passos maiores) para posicionar a gazua e clique (ou Espaço) para girar o cilindro. Longe do ponto certo, o cilindro mal se mexe; perto, gira quase tudo. Forçar fora do ponto gasta a resistência da gazua, e ela quebra em zero (conta como erro). O **ponto fica só no Mestre**. Dificuldades Simples, Comum, Reforçada e Obra-prima, e 1 a 4 cilindros seguidos. A **Destreza** e as **Ferramentas de Ladrão** alargam o ponto e deixam a gazua mais firme; a **Prestidigitação** reduz o dano na gazua; a embriaguez estreita o ponto. Os bônus do personagem aparecem na janela.
 
 ### Tecnologia (novo na v1.2)
 Cada tipo já vem com um tema sugerido (Terminal, Neon ou Glacial), que você pode trocar na aba Geral.
 
-19. **Invasão de terminal:** a tela mostra várias palavras no meio de "lixo" de memória. O jogador escolhe uma e o terminal diz a **semelhança** (quantas letras estão na posição certa). Acertar a senha abre. Quando as tentativas da rodada acabam, o terminal trava (conta como erro) e reinicia, com outra senha se ela for sorteada. Você pode escrever as palavras e a senha, ou deixar o módulo gerar e sortear. "Remover isca" tira uma palavra errada da tela.
-20. **Matriz de códigos:** escolha códigos alternando a **linha** e a **coluna** destacadas, para montar no buffer as sequências pedidas. O módulo sempre planta pelo menos um caminho que resolve. Buffer cheio sem as sequências conta como erro e limpa o buffer.
-21. **Sintonizar sinal:** ajuste frequência, amplitude e (opcionalmente) fase até a sua onda ficar igual à onda alvo. Mostra a sincronia em %. Opção de interferência na onda alvo.
-22. **Núcleos de energia:** reiniciar um núcleo inverte ele e os vizinhos. Deixe todos ligados. A dificuldade é quantos núcleos foram embaralhados (sempre tem solução).
-23. **Interceptar pacotes:** pacotes passam pela linha. Clique em Capturar quando o pacote marcado estiver dentro do scanner. O scanner cresce com a **Inteligência** (2% por ponto) e com a proficiência numa **ferramenta à sua escolha** (inclusive ferramentas criadas no Custom D&D 5e), e diminui com a embriaguez.
+23. **Invasão de terminal:** a tela mostra várias palavras no meio de "lixo" de memória, e o terminal diz a **semelhança** (quantas letras estão na posição certa) de cada tentativa. Acertar a senha abre. Quando as tentativas da rodada acabam, o terminal trava (conta como erro) e reinicia, com outra senha se ela for sorteada. Você pode escrever as palavras e a senha, ou deixar o módulo gerar e sortear. Na v1.4 o terminal ganhou uma **linha de comando**, com três modos de entrada:
+    - **Digitar e clicar** (padrão): clicar numa palavra a copia para a linha de comando, e o jogador confirma com Enter; também dá para digitar direto. Tab completa a palavra, setas ↑/↓ trazem os comandos anteriores.
+    - **Só digitar:** as palavras ficam na tela, mas é preciso escrever a senha.
+    - **Só clicar:** como na v1.2.
+    Comandos: `ajuda`, `limpar` e `isca` (remove uma palavra errada; também em inglês: `help`, `clear`, `scrub`). Opção **aceitar qualquer palavra do tamanho certo**: o jogador pode testar palavras fora da lista e recebe a semelhança.
+24. **Matriz de códigos:** escolha códigos alternando a **linha** e a **coluna** destacadas, para montar no buffer as sequências pedidas. O módulo sempre planta pelo menos um caminho que resolve. Buffer cheio sem as sequências conta como erro e limpa o buffer.
+25. **Sintonizar sinal:** ajuste frequência, amplitude e (opcionalmente) fase até a sua onda ficar igual à onda alvo. Mostra a sincronia em %. Opção de interferência na onda alvo.
+26. **Núcleos de energia:** reiniciar um núcleo inverte ele e os vizinhos. Deixe todos ligados. A dificuldade é quantos núcleos foram embaralhados (sempre tem solução).
+27. **Interceptar pacotes:** pacotes passam pela linha. Clique em Capturar quando o pacote marcado estiver dentro do scanner. O scanner cresce com a **Inteligência** (2% por ponto) e com a proficiência numa **ferramenta à sua escolha** (inclusive ferramentas criadas no Custom D&D 5e), e diminui com a embriaguez.
 
 ## 6.1 Integrações com outros módulos (novo na v1.2)
 
@@ -252,6 +277,10 @@ EnigmaForge.manager(); EnigmaForge.edit(id);
 EnigmaForge.interface();                   // abre "Personalizar interface"
 EnigmaForge.prefs();                       // preferências em uso por este usuário
 EnigmaForge.sound("success");              // toca um som (veja EnigmaForge.sounds())
+// Distribuição (v1.4):
+EnigmaForge.distribute(id);                // abre a janela Distribuir
+await EnigmaForge.giveItem(id, [actor.uuid], { name: "Mapa rasgado", consumeOnSolve: true });
+await EnigmaForge.placeObject(id, { img: "icons/svg/chest.svg", size: 1, range: 2, hideOnSolve: true });
 // Biblioteca e idioma (v1.3):
 EnigmaForge.library();                     // abre a biblioteca
 EnigmaForge.libraryList();                 // [{ id, type, category, difficulty, name }]
@@ -272,7 +301,9 @@ O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está p
 - **Pedidos com tempo limite:** se o Mestre não responder em 12 s, o jogador recebe aviso em vez de ficar travado.
 
 ### Limites conhecidos (honestos)
-- **Gazuas** e **poeira** são minigames de reflexo: o resultado de cada pino ou cada passada é aceito como o cliente enviou.
+- **Gazuas (versão pinos)** e **poeira** são minigames de reflexo: o resultado de cada pino ou cada passada é aceito como o cliente enviou. A versão **girar a gazua** é conferida pelo Mestre.
+- **Quem pode abrir** é conferido pelo Mestre a cada ação, mas, como qualquer dado do mundo, a definição do enigma fica no journal do cofre. A restrição impede de abrir e jogar, não de um jogador experiente ler o banco pelo console.
+- **Objetos na cena:** o alcance é medido do centro do token até a borda do tile, em quadrados, em linha reta (não considera paredes).
 - O Foundry entrega o banco do mundo aos clientes. Um jogador que saiba usar o console do navegador pode tentar ler o journal do cofre. Para mesas com esse risco, não deixe soluções óbvias no texto.
 - Em itens que o próprio jogador possui, ele tem permissão técnica para editar as flags e remover a fechadura. Prefira trancar itens que ainda estão com um NPC ou num baú.
 - Rótulos que vêm do sistema dnd5e (nomes de perícias, idiomas, condições) aparecem no idioma do Foundry, não no escolhido para o módulo.
@@ -282,14 +313,15 @@ O gancho `Hooks.on("enigma-forge.ready", api => ...)` avisa quando a API está p
 ## 9. O que foi e o que não foi testado
 
 **Testado:**
-- 24 testes automáticos da lógica (Node). Na v1.3: os 29 enigmas da biblioteca validam nos dois idiomas sem avisos, o dicionário de tradução e os modelos com partes variáveis. Antes: os 23 tipos, invasão de terminal, matriz de códigos (40 matrizes geradas, todas com solução), sinal, núcleos, pacotes, novas consequências, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas (inclusive as que se liberam depois de N erros), idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
-- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Na v1.1 também: os 11 temas (mesa, pessoal e por enigma), pré-visualização ao vivo, salvar e travar preferências, e os sons tocando sem erro. Na v1.2: os 5 tipos futuristas abrem e jogam, e as integrações funcionam com Item Piles, Alcohol system e Custom D&D 5e **simulados** (moedas, pilha trancada, embriaguez, contador). Na v1.3: a biblioteca abre, filtra, busca e importa (um, uma categoria, pela API em outro idioma), o enigma importado resolve, e uma varredura com a interface em inglês abre painel, biblioteca, os 29 enigmas, todas as abas do editor para cada tipo e a janela de personalizar, sem achar texto em português sobrando. Nenhum erro de JavaScript.
+- 33 testes automáticos da lógica (Node). Na v1.4: quem pode abrir (o motor recusa quem não está na lista, inclusive pistas), terminal digitando (modos, palavra livre, acentos), gazua de girar (bônus, dano, quebra, cilindros, ponto secreto que não vaza), 60 labirintos gerados (todos com saída e paredes coerentes) resolvidos pelo caminho mais curto, código das cores, torres resolvidas pela solução ótima, alquimia (alvo impossível recusado, mistura achada resolve), espiadas contadas e 300 ações aleatórias nos tipos novos. Na v1.3: os 29 enigmas da biblioteca validam nos dois idiomas sem avisos, o dicionário de tradução e os modelos com partes variáveis. Antes: os 23 tipos, invasão de terminal, matriz de códigos (40 matrizes geradas, todas com solução), sinal, núcleos, pacotes, novas consequências, validação, cifras, gerador de lasers, canos e sudoku, motor com tentativas, bloqueio, tempo limite, escopo individual, pistas (inclusive as que se liberam depois de N erros), idiomas, ações simultâneas e 300 ações aleatórias por tipo sem erro não tratado.
+- Interface num navegador real (Chromium) com uma **simulação** do Foundry: os 18 tipos abrem e desenham, teclado, senha, discos e selo resolvem por cliques, a fechadura de item tranca e destranca, painel e editor funcionam e mostram erros de validação. Na v1.1 também: os 11 temas (mesa, pessoal e por enigma), pré-visualização ao vivo, salvar e travar preferências, e os sons tocando sem erro. Na v1.2: os 5 tipos futuristas abrem e jogam, e as integrações funcionam com Item Piles, Alcohol system e Custom D&D 5e **simulados** (moedas, pilha trancada, embriaguez, contador). Na v1.3: a biblioteca abre, filtra, busca e importa (um, uma categoria, pela API em outro idioma), o enigma importado resolve, e uma varredura com a interface em inglês abre painel, biblioteca, os 29 enigmas, todas as abas do editor para cada tipo e a janela de personalizar, sem achar texto em português sobrando. Na v1.4: a biblioteca rola, os 4 tipos novos, a gazua de girar e o terminal com linha de comando jogam e resolvem pela interface, o modo memória da sequência acende, as espiadas viram as pedras, o teclado físico só vai para o último teclado usado, e a janela Distribuir salva quem pode abrir, mostra só a quem pode, entrega itens (usar o item abre o enigma e a ficha ganha o botão Interagir), coloca o objeto na cena, o jogador sem token, longe ou perto recebe a resposta certa, o motor recusa pelo socket quem não pode abrir, e resolver some com os itens de uso único e esconde o objeto. Tudo rodou 3 vezes seguidas sem falhas. Nenhum erro de JavaScript.
 
 **Não testado (não havia um Foundry instalado):**
 - Rodar dentro do Foundry v14 de verdade, com dnd5e 6.1 e MidiQOL 14.7.
 - Clique em porta trancada (depende de `DoorControl._onMouseDown`, que existe na API do v14).
 - Armadilha pelo MidiQOL (`completeActivityUse` com as mesmas opções que o próprio Midi usa), rolagens de perícia na ficha, idiomas, dano e condições.
 - Sincronização entre dois computadores pelo socket.
+- Itens de enigma numa ficha real do dnd5e 6 (o gancho de uso de atividade e o botão na ficha) e o clique em objetos no canvas real do Foundry v14.
 - Arrastar e soltar, seletor de arquivos e botão na barra de cena.
 - Como a barra de título das janelas fica com o tema no Foundry real (o visual nativo pode variar).
 - As integrações com os módulos reais Item Piles, Alcohol system e Custom D&D 5e (foram testadas com versões simuladas, a partir do código-fonte deles).

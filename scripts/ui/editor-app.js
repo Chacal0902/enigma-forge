@@ -138,7 +138,7 @@ export class EditorApp extends ApplicationV2 {
         control = h("input", { type: "number", id, value: value ?? "", min: extra.min, max: extra.max, step: extra.step ?? "any", dataset: { path, kind } });
         break;
       case "select": {
-        control = h("select", { id, dataset: { path, kind } }, (extra.options ?? []).map(o => h("option", { value: o.value, selected: String(value) === String(o.value) }, o.label)));
+        control = h("select", { id, dataset: { path, kind, ...(extra.rerender ? { rerender: "1" } : {}) } }, (extra.options ?? []).map(o => h("option", { value: o.value, selected: String(value) === String(o.value) }, o.label)));
         break;
       }
       case "color":
@@ -255,8 +255,14 @@ export class EditorApp extends ApplicationV2 {
 
   _tab_puzzle(type) {
     if (!type) return h("p", { class: "ef-error" }, "Tipo desconhecido.");
-    return h("div", { class: "ef-section" }, type.fields.map(f => {
-      const extra = { hint: f.hint, min: f.min, max: f.max, options: f.options, pickType: f.kind === "file" ? "image" : undefined };
+    // Campos com showIf só aparecem quando outro campo tem o valor indicado (ex.: versão da gazua).
+    const deps = new Set(type.fields.flatMap(f => Object.keys(f.showIf ?? {})));
+    const visible = f => Object.entries(f.showIf ?? {}).every(([p, v]) => {
+      const cur = foundry.utils.getProperty(this.draft, p);
+      return Array.isArray(v) ? v.includes(cur) : String(cur ?? "") === String(v);
+    });
+    return h("div", { class: "ef-section" }, type.fields.filter(visible).map(f => {
+      const extra = { hint: f.hint, min: f.min, max: f.max, options: f.options, pickType: f.kind === "file" ? "image" : undefined, rerender: deps.has(f.path) };
       return this._input(f.path, f.kind, f.label, extra);
     }));
   }

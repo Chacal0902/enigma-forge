@@ -163,24 +163,26 @@ export const runematch = {
   fields: [
     F("config.pairs", "number", "Quantidade de pares (2 a 12)", { min: 2, max: 12 }),
     F("config.symbols", "list", "Símbolos (opcional, um por linha)"),
-    F("config.mismatchFails", "checkbox", "Errar um par conta como falha")
+    F("config.mismatchFails", "checkbox", "Errar um par conta como falha"),
+    F("config.peeks", "number", "Espiadas: quantas vezes dá para ver todas as pedras por um instante (0 a 3)", { min: 0, max: 3 }),
+    F("config.peekSeconds", "number", "Duração de cada espiada (1 a 6 segundos)", { min: 1, max: 6 })
   ],
-  defaults: () => ({ config: { pairs: 6, symbols: [], mismatchFails: false }, secret: {} }),
+  defaults: () => ({ config: { pairs: 6, symbols: [], mismatchFails: false, peeks: 0, peekSeconds: 2 }, secret: {} }),
   normalize(def) {
     const pairs = int(def.config.pairs, { min: 2, max: 12, def: 6 });
     let symbols = list(def.config.symbols, { max: 26, itemMax: 8 });
     if (symbols.length === 0) symbols = RUNES.slice();
     assert(new Set(symbols).size === symbols.length, "Os símbolos não podem se repetir.");
     assert(symbols.length >= pairs, `Informe pelo menos ${pairs} símbolos (um por par).`);
-    def.config = { pairs, symbols, mismatchFails: bool(def.config.mismatchFails) };
+    def.config = { pairs, symbols, mismatchFails: bool(def.config.mismatchFails), peeks: int(def.config.peeks, { min: 0, max: 3, def: 0 }), peekSeconds: int(def.config.peekSeconds, { min: 1, max: 6, def: 2 }) };
     def.secret = {};
   },
   init(def, rng) {
     const chosen = shuffle(def.config.symbols, rng).slice(0, def.config.pairs);
     const layout = shuffle([...chosen, ...chosen], rng);
-    return { state: { matched: layout.map(() => 0), up: [], faces: {} }, hidden: { layout } };
+    return { state: { matched: layout.map(() => 0), up: [], faces: {}, peeksLeft: def.config.peeks ?? 0 }, hidden: { layout } };
   },
-  view: def => ({ cards: def.config.pairs * 2 }),
+  view: def => ({ cards: def.config.pairs * 2, peeks: def.config.peeks ?? 0 }),
   act(def, s, action) {
     const st = s.state;
     const n = s.hidden.layout.length;
@@ -189,9 +191,22 @@ export const runematch = {
       st.up = [];
       return s;
     }
+    if (action.op === "peek") {
+      if (!(st.peeksLeft > 0)) throw new ValidationError("Não há mais espiadas.");
+      if (st.up.length || st.peeking) throw new ValidationError("Espere as pedras virarem de volta.");
+      st.peeksLeft -= 1;
+      st.peeking = true;
+      s.hidden.layout.forEach((f, i) => { st.faces[i] = f; });
+      return { ...s, schedule: { ms: def.config.peekSeconds * 1000, action: { op: "_unpeek" } } };
+    }
+    if (action.op === "_unpeek") {
+      st.peeking = false;
+      for (const k of Object.keys(st.faces)) if (!st.matched[k]) delete st.faces[k];
+      return s;
+    }
     if (action.op !== "flip") throw new ValidationError("Ação desconhecida.");
     const i = index(action.i, n, "pedra");
-    if (st.up.length >= 2) throw new ValidationError("Espere as pedras virarem de volta.");
+    if (st.up.length >= 2 || st.peeking) throw new ValidationError("Espere as pedras virarem de volta.");
     if (st.matched[i] || st.up.includes(i)) return s;
     st.up.push(i);
     st.faces[i] = s.hidden.layout[i];
@@ -219,36 +234,92 @@ export function lockpickWindow(def, stats) {
   return Math.max(4, Math.min(60, w));
 }
 
+/* Gazua giratória (v1.4): o jogador posiciona a gazua e tenta girar o cilindro. */
+export const ROTATE_LEVELS = { easy: 22, medium: 14, hard: 9, master: 5 };
+const ROTATE_FALLOFF = 45;
+
+/** Meia-largura (em graus) do ponto certo, depois dos bônus do personagem. */
+export function rotateHalfWidth(def, stats) {
+  let w = ROTATE_LEVELS[def.config.level] ?? 14;
+  if (def.config.useDex) w += 1.5 * int(stats?.dex, { min: -5, max: 10, def: 0 });
+  if (def.config.useTools) w += 3 * Math.max(0, Math.min(2, Number(stats?.thief) || 0));
+  w -= 2 * Math.max(0, Math.min(3, Number(stats?.drunk) || 0));
+  return Math.max(2, Math.min(40, w));
+}
+
+/** Dano que a gazua sofre ao forçar fora do ponto (menos com ferramentas e Prestidigitação). */
+export function rotateDamage(def, stats, turn) {
+  let d = 34;
+  if (def.config.useTools) d -= 6 * Math.max(0, Math.min(2, Number(stats?.thief) || 0));
+  if (def.config.useSleight) d -= 5 * Math.max(0, Math.min(2, Number(stats?.slt) || 0));
+  if (def.config.useDex) d -= 1.5 * Math.max(0, int(stats?.dex, { min: -5, max: 10, def: 0 }));
+  d *= 1 - 0.5 * Math.max(0, Math.min(1, turn)); // quase certo machuca menos
+  return Math.round(Math.max(6, Math.min(45, d)));
+}
+
+export function rotateTurn(angle, target, half) {
+  const dist = Math.abs(angle - target);
+  if (dist <= half) return 1;
+  return Math.max(0, Math.min(0.95, 1 - (dist - half) / ROTATE_FALLOFF));
+}
+
 export const lockpick = {
   id: "lockpick",
   family: "reveal",
   label: "Gazuas (abrir a fechadura)",
   icon: "fa-solid fa-unlock-keyhole",
-  description: "Prenda cada pino no momento certo. Destreza e Ferramentas de Ladrão alargam a janela de acerto.",
+  description: "Duas versões: prender os pinos no momento certo, ou posicionar a gazua e girar o cilindro até achar o ponto. Destreza, Ferramentas de Ladrão e Prestidigitação ajudam.",
   fields: [
-    F("config.pins", "number", "Pinos (1 a 8)", { min: 1, max: 8 }),
-    F("config.speed", "number", "Velocidade (1 a 5)", { min: 1, max: 5 }),
-    F("config.baseWindow", "number", "Janela de acerto base (% de 4 a 40)", { min: 4, max: 40 }),
-    F("config.useDex", "checkbox", "Destreza alarga a janela (3% por ponto de modificador)"),
-    F("config.useTools", "checkbox", "Proficiência em Ferramentas de Ladrão alarga a janela (6%, ou 12% com especialização)"),
-    F("config.resetOnBreak", "checkbox", "Gazua quebrada solta todos os pinos")
+    F("config.mode", "select", "Versão", { options: [
+      { value: "pins", label: "Pinos (prender cada pino no momento certo)" },
+      { value: "rotate", label: "Girar a gazua (achar o ponto e girar o cilindro)" }
+    ] }),
+    F("config.pins", "number", "Pinos (1 a 8)", { min: 1, max: 8, showIf: { "config.mode": "pins" } }),
+    F("config.speed", "number", "Velocidade (1 a 5)", { min: 1, max: 5, showIf: { "config.mode": "pins" } }),
+    F("config.baseWindow", "number", "Janela de acerto base (% de 4 a 40)", { min: 4, max: 40, showIf: { "config.mode": "pins" } }),
+    F("config.level", "select", "Dificuldade da fechadura", { showIf: { "config.mode": "rotate" }, options: [
+      { value: "easy", label: "Simples" }, { value: "medium", label: "Comum" }, { value: "hard", label: "Reforçada" }, { value: "master", label: "Obra-prima" }
+    ] }),
+    F("config.stages", "number", "Cilindros a girar (1 a 4)", { min: 1, max: 4, showIf: { "config.mode": "rotate" } }),
+    F("config.useDex", "checkbox", "Destreza ajuda (janela maior; na versão girar, ponto mais largo e gazua mais firme)"),
+    F("config.useTools", "checkbox", "Proficiência em Ferramentas de Ladrão ajuda (6%/12% nos pinos; ponto mais largo e menos dano ao girar)"),
+    F("config.useSleight", "checkbox", "Prestidigitação ajuda a não quebrar a gazua (versão girar)", { showIf: { "config.mode": "rotate" } }),
+    F("config.resetOnBreak", "checkbox", "Gazua quebrada perde o progresso (pinos soltos ou cilindros de volta ao início)")
   ],
-  defaults: () => ({ config: { pins: 4, speed: 2, baseWindow: 14, useDex: true, useTools: true, resetOnBreak: true }, secret: {} }),
+  defaults: () => ({ config: { mode: "pins", pins: 4, speed: 2, baseWindow: 14, level: "medium", stages: 1, useDex: true, useTools: true, useSleight: true, resetOnBreak: true }, secret: {} }),
   normalize(def) {
     def.config = {
+      mode: oneOf(def.config.mode, ["pins", "rotate"], "pins"),
       pins: int(def.config.pins, { min: 1, max: 8, def: 4 }),
       speed: int(def.config.speed, { min: 1, max: 5, def: 2 }),
       baseWindow: int(def.config.baseWindow, { min: 4, max: 40, def: 14 }),
+      level: oneOf(def.config.level, Object.keys(ROTATE_LEVELS), "medium"),
+      stages: int(def.config.stages, { min: 1, max: 4, def: 1 }),
       useDex: bool(def.config.useDex, true),
       useTools: bool(def.config.useTools, true),
+      useSleight: bool(def.config.useSleight, true),
       resetOnBreak: bool(def.config.resetOnBreak, true)
     };
     def.secret = {};
   },
-  init: () => ({ state: { set: 0, broken: 0 }, hidden: {} }),
-  view: def => ({ pins: def.config.pins, speed: def.config.speed }),
-  perUser: (def, stats) => ({ window: lockpickWindow(def, stats) }),
-  act(def, s, action) {
+  init(def, rng) {
+    if (def.config.mode !== "rotate") return { state: { set: 0, broken: 0 }, hidden: {} };
+    const angles = Array.from({ length: def.config.stages }, () => 8 + randInt(rng, 165));
+    return { state: { stage: 0, health: 100, broken: 0, tries: 0, last: null }, hidden: { angles } };
+  },
+  view: def => ({ mode: def.config.mode, pins: def.config.pins, speed: def.config.speed, stages: def.config.stages, level: def.config.level }),
+  perUser(def, stats) {
+    if (def.config.mode !== "rotate") return { window: lockpickWindow(def, stats) };
+    const bonus = [];
+    const dex = int(stats?.dex, { min: -5, max: 10, def: 0 });
+    if (def.config.useDex && dex) bonus.push({ key: "dex", value: dex });
+    if (def.config.useTools && stats?.thief) bonus.push({ key: "thief", value: Number(stats.thief) });
+    if (def.config.useSleight && stats?.slt) bonus.push({ key: "slt", value: Number(stats.slt) });
+    if (stats?.drunk) bonus.push({ key: "drunk", value: Number(stats.drunk) });
+    return { bonus };
+  },
+  act(def, s, action, ctx = {}) {
+    if (def.config.mode === "rotate") return lockpick._rotate(def, s, action, ctx.stats ?? {});
     if (action.op !== "pin") throw new ValidationError("Ação desconhecida.");
     // O minigame de reflexo roda no cliente: o resultado de cada pino é aceito como enviado.
     if (action.ok === true) {
@@ -258,6 +329,30 @@ export const lockpick = {
     }
     s.state.broken += 1;
     if (def.config.resetOnBreak) s.state.set = 0;
+    return { ...s, outcome: "failed" };
+  },
+  _rotate(def, s, action, stats) {
+    if (action.op !== "turn") throw new ValidationError("Ação desconhecida.");
+    const angle = Number(action.angle);
+    if (!Number.isFinite(angle) || angle < 0 || angle > 180) throw new ValidationError("Ação inválida: ângulo da gazua fora do intervalo.");
+    const st = s.state;
+    const target = s.hidden.angles[st.stage];
+    const turn = rotateTurn(angle, target, rotateHalfWidth(def, stats));
+    st.tries += 1;
+    if (turn >= 1) {
+      st.stage += 1;
+      st.last = { n: st.tries, turn: 1, stage: st.stage };
+      if (st.stage >= def.config.stages) return { ...s, outcome: "solved" };
+      return { ...s, notice: "Um cilindro girou. Há outro por trás." };
+    }
+    const damage = rotateDamage(def, stats, turn);
+    st.health -= damage;
+    st.last = { n: st.tries, turn: Math.round(turn * 100) / 100, damage };
+    if (st.health > 0) return s;
+    st.broken += 1;
+    st.health = 100;
+    st.last.broke = true;
+    if (def.config.resetOnBreak) st.stage = 0;
     return { ...s, outcome: "failed" };
   }
 };

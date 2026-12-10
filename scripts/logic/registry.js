@@ -2,12 +2,13 @@ import * as lockTypes from "./types-lock.js";
 import * as engineTypes from "./types-engine.js";
 import * as revealTypes from "./types-reveal.js";
 import * as techTypes from "./types-tech.js";
+import * as extraTypes from "./types-extra.js";
 
 const ALL = [
   lockTypes.keypad, lockTypes.password, lockTypes.choice, lockTypes.cipher, lockTypes.dials,
-  lockTypes.switches, lockTypes.sequence,
+  lockTypes.switches, lockTypes.sequence, extraTypes.colorcode,
   engineTypes.sliding, engineTypes.arrange, engineTypes.lasers, engineTypes.scales,
-  engineTypes.pipes, engineTypes.latin,
+  engineTypes.pipes, engineTypes.latin, extraTypes.maze, extraTypes.hanoi, extraTypes.alchemy,
   revealTypes.seal, revealTypes.dust, revealTypes.trace, revealTypes.runematch, revealTypes.lockpick,
   techTypes.terminal, techTypes.codematrix, techTypes.signal, techTypes.nodes, techTypes.packets
 ];

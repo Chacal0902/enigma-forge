@@ -70,7 +70,7 @@ Sounds are synthesized by the module itself (no third-party files) and follow Fo
 
 ## 2.1 Ready-made puzzle library
 
-Click **Library** in the GM panel. There are **29 ready-made puzzles** covering all 23 types, in five categories: **Classic fantasy**, **Dungeons and traps**, **Magic and mystery**, **Science fiction** and **Tavern and town**. Each card shows the type, family, difficulty (Easy, Medium, Hard), the start of the text, how many hints and attempts it has, and the time limit.
+Click **Library** in the GM panel. There are **36 ready-made puzzles** covering all 27 types, in five categories: **Classic fantasy**, **Dungeons and traps**, **Magic and mystery**, **Science fiction** and **Tavern and town**. Each card shows the type, family, difficulty (Easy, Medium, Hard), the start of the text, how many hints and attempts it has, and the time limit.
 
 - **Import** brings one puzzle into your panel. **Import all in this category** (or **Import all** with no filter) brings several at once.
 - Texts are imported **in the current interface language** (English or Portuguese). Once imported, the puzzle is yours: edit it freely, lock doors with it, change the theme.
@@ -82,10 +82,23 @@ From the API: `EnigmaForge.library()`, `EnigmaForge.libraryList()` and `await En
 
 ---
 
+## 2.3 Distribute: who sees the puzzle and how it reaches players (new in v1.4)
+
+In the panel, each puzzle's **Distribute** button (share icon) opens a window with four parts:
+
+1. **Who can open:** *Every player* or *Only chosen players* (check the players and click *Save who can open*). It applies to every way of opening: doors, items, objects, links and the show button. The GM enforces it: anyone not on the list gets "This puzzle isn't available to you", even from a macro. The GM can always open it. Restricted puzzles show a user-lock badge in the panel.
+2. **Show now:** *Show to everyone* opens the window on every connected player's screen (only those allowed, if restricted). Or check some players and use *Show only to checked*.
+3. **As an inventory item:** check the characters, set the name, image and description, and click *Give to checked*. The character receives an item (loot type). **Using the item** (or the *Interact* button at the top of the item sheet, or the *Examine* link in the description) opens the puzzle instead. Option *The item disappears from the inventory when the puzzle is solved* (with individual progress, only from the solver). If the puzzle is restricted and the character's owner can't open it, the window warns you. Given items are listed with a remove button.
+4. **As a scene object:** pick an image, size (in squares) and **range** (how many squares the player's token may be from the object; 0 = any distance) and click *Place on the current scene*. A tile appears in the middle of the screen; move and resize it as you like. The player **clicks the object** with their token selected and close enough to open the puzzle (the cursor turns into a hand over it). The keybinding *Interact with nearby locked door or object* also works. Options: *Hide when solved* (shared progress) and *Start hidden*. Placed objects are listed with buttons to pan to it, hide/reveal and remove.
+
+From the API: `EnigmaForge.distribute(id)`, `await EnigmaForge.giveItem(id, [actorUuid], { name, img, text, consumeOnSolve })` and `await EnigmaForge.placeObject(id, { img, size, range, hideOnSolve, hidden, x, y })`.
+
+---
+
 ## 3. Puzzle panel (GM)
 
 - **New puzzle:** pick the type from the list and click *New puzzle*. The editor opens; nothing is saved until you save.
-- On each row: **Open/test**, **Show to players** (opens the window for everyone), **Edit**, **Reset progress**, **Duplicate** and **Delete**.
+- On each row: **Open/test**, **Show to players** (opens the window for everyone), **Distribute** (see section 2.3), **Edit**, **Reset progress**, **Duplicate** and **Delete**.
 - **Details (arrow):**
   - *Lock selected doors*: select doors on the walls layer and click.
   - *Copy journal link*: copies `@Enigma[id]{Title}`.
@@ -176,50 +189,62 @@ Advanced editing and quick copy. It shows the solution, so don't share it.
 | **Journal page** | Only that page is covered inside the journal. |
 | **Item pile** | With Item Piles, clicking the pile opens the puzzle instead of the inventory. |
 | **Text link** | `@Enigma[id]{Open the safe}` in any journal, item or message becomes a button. |
+| **Puzzle item** (v1.4) | An inventory item that opens the puzzle when used. See section 2.3. |
+| **Scene object** (v1.4) | A tile the player clicks, with their token nearby, to open the puzzle. See section 2.3. |
 | **Region** | Use the region's native *Execute Script* behavior with: `EnigmaForge.open("PUZZLE_ID")`. |
 
 ---
 
-## 6. The 23 puzzle types
+## 6. The 27 puzzle types
 
 ### Locks
-1. **Keypad (PIN/code):** keys with any symbols you like (numbers, letters, runes). Option to hide what was typed.
+1. **Keypad (PIN/code):** keys with any symbols you like (numbers, letters, runes). Option to hide what was typed. In v1.4 you can type on the computer keyboard (Backspace deletes, Enter opens); it goes to the last keypad window opened or clicked.
 2. **Password / riddle:** several accepted answers. Ignores case, accents and punctuation (all configurable). Ideal for riddles.
 3. **Multiple choice:** one or several correct answers. Option to shuffle the order.
-4. **Cipher:** you write the message and the module enciphers it: **Caesar**, **Atbash**, **Vigenère** (keyword), **random substitution** or **runes**. You can give a few letters as clues and show a helper alphabet.
-5. **Dials:** three styles: **cryptex** (rollers), **concentric rings** (animated) and **rotating statues** (arrows). Option for **coupled dials**: turning one also turns the next.
+4. **Cipher:** you write the message and the module enciphers it: **Caesar**, **Atbash**, **Vigenère** (keyword), **random substitution** or **runes**. You can give a few letters as clues and show a helper alphabet. In v1.4 players get a **scratchpad**: they note "this letter becomes that one" and see the message partially deciphered.
+5. **Dials:** three styles: **cryptex** (rollers), **concentric rings** (animated) and **rotating statues** (arrows). Option for **coupled dials**: turning one also turns the next. In v1.4 the mouse wheel turns dials and statues.
 6. **Switches and levers:** free mode (match the pattern) or **lights out** (each lever also flips its neighbors). In lights out, the module only generates solvable starting positions.
-7. **Symbol sequence:** plates, bells, runes in the right order. Strict mode: a wrong step fails immediately.
+7. **Symbol sequence:** plates, bells, runes in the right order. Strict mode: a wrong step fails immediately. New in v1.4: **memory mode** (like the repeat-the-lights game): the buttons light up in the right order when the player asks, a limited number of times.
+8. **Color code** (new in v1.4): build the combination of colored gems. After each guess the lock shows how many are the right color in the right place (filled dot) and how many are the right color in the wrong place (hollow dot). Fixed or random combination (with or without repeats). When the round's guesses run out, it counts a mistake and a new round starts.
 
 ### Puzzle engine
-8. **Sliding blocks:** 3×3 to 5×5, with numbers or an image. Always solvable.
-9. **Arrange pieces / anagram:** shuffled letters, words or lines. The player swaps two at a time.
-10. **Mirrors and lasers:** grid drawn as text:
+9. **Sliding blocks:** 3×3 to 5×5, with numbers or an image. Always solvable. In v1.4 the *See it finished* button shows the assembled image.
+10. **Arrange pieces / anagram:** shuffled letters, words or lines. The player swaps two at a time.
+11. **Mirrors and lasers:** grid drawn as text:
     ```
     >..R..
     .#....
     ...L.T
     ```
     `>` `<` `^` `v` light source, `T` target crystal, `#` wall, `/` `\` fixed mirror, `R`/`L` rotating mirror. The editor **rejects unsolvable grids** (up to 16 rotating mirrors). The beam is drawn live.
-11. **Scales / weight plates:** objects with weights and a target weight, which can be hidden (secret pressure plate). The editor rejects impossible targets.
-12. **Arcane circuit:** rotate the pieces until the energy from the central stone reaches every rune. Always generated solvable.
-13. **Rune square (sudoku):** 4×4, 6×6 or 9×9, with numbers or symbols. Generated automatically or from your own grid (the editor checks it is solvable). Any valid fill counts.
+12. **Scales / weight plates:** objects with weights and a target weight, which can be hidden (secret pressure plate). The editor rejects impossible targets.
+13. **Arcane circuit:** rotate the pieces until the energy from the central stone reaches every rune. Always generated solvable.
+14. **Rune square (sudoku):** 4×4, 6×6 or 9×9, with numbers or symbols. Generated automatically or from your own grid (the editor checks it is solvable). Any valid fill counts.
+15. **Maze** (new in v1.4): take the marker from the entrance to the exit with the on-screen arrows or the keyboard (or W A S D). Each session generates a new maze (4×4 to 14×14), always with an exit. With **fog**, walls only show on squares the party has visited. Options: a step limit beyond the shortest path (going over counts a mistake and returns to the entrance) and bumping a wall counting as a mistake.
+16. **Towers (discs and pillars)** (new in v1.4): move every disc (3 to 7) to the marked pillar, only the top one at a time and never a larger one on a smaller one. You can name the discs and limit moves beyond the minimum.
+17. **Alchemical mixture** (new in v1.4): each ingredient changes the potion's properties (e.g. Heat, Glow, Essence). Add doses to the cauldron until you hit the exact values and pour. Values visible or only in the hints. The editor rejects targets no mixture can reach.
 
 ### Reveals
-14. **Break the seal:** strikes on the seal. Option to add the character's **Strength** modifier.
-15. **Clear the dust:** drag the mouse to reveal the image. Everyone clears together and sees it live.
-16. **Trace the magic circle:** pentagram, hexagram, heptagram, triangle, crossed square or a custom shape. Visible guide or secret shape. A wrong stroke undoes the drawing (optionally counts as a failure).
-17. **Rune pairs:** memory game. Positions stay on the GM side: the player only receives a stone's rune when flipping it.
-18. **Lockpicks:** set each pin at the right moment. The hit window grows with **Dexterity** (3% per point) and with **Thieves' Tools** proficiency (6%, or 12% with expertise). A broken pick counts as an attempt (can trigger a trap). Drunk characters (Alcohol system) get a window 4% smaller per level.
+18. **Break the seal:** strikes on the seal. Option to add the character's **Strength** modifier.
+19. **Clear the dust:** drag the mouse to reveal the image. Everyone clears together and sees it live.
+20. **Trace the magic circle:** pentagram, hexagram, heptagram, triangle, crossed square or a custom shape. Visible guide or secret shape. A wrong stroke undoes the drawing (optionally counts as a failure).
+21. **Rune pairs:** memory game. Positions stay on the GM side: the player only receives a stone's rune when flipping it. In v1.4: **peeks** (0 to 3), which show every stone for a few seconds.
+22. **Lockpicks** (two versions in v1.4):
+    - **Pins:** set each pin at the right moment. The hit window grows with **Dexterity** (3% per point) and with **Thieves' Tools** proficiency (6%, or 12% with expertise). A broken pick counts as an attempt (can trigger a trap). Drunk characters (Alcohol system) get a window 4% smaller per level.
+    - **Turn the pick** (new): move the mouse (or the arrow keys, Shift for bigger steps) to position the pick and click (or Space) to turn the cylinder. Far from the sweet spot the cylinder barely moves; close to it, it turns almost all the way. Forcing it off the spot wears down the pick, which breaks at zero (counts as a mistake). The **spot stays on the GM side**. Difficulties Simple, Common, Reinforced and Masterwork, and 1 to 4 cylinders in a row. **Dexterity** and **Thieves' Tools** widen the spot and make the pick sturdier; **Sleight of Hand** reduces damage to the pick; drunkenness narrows the spot. The character's bonuses show in the window.
 
 ### Technology
 Each type comes with a suggested theme (Terminal, Neon or Glacial), which you can change on the General tab.
 
-19. **Terminal hack:** the screen shows several words among memory "garbage". The player picks one and the terminal reports the **likeness** (how many letters are in the right position). Hitting the password opens it. When the round's attempts run out, the terminal locks (counts as a mistake) and restarts, with a new password if it is randomized. You can write the words and password, or let the module generate them. "Remove decoy" removes a wrong word from the screen.
-20. **Code matrix:** pick codes alternating between the highlighted **row** and **column** to build the required sequences in the buffer. The module always plants at least one solving path. A full buffer without the sequences counts as a mistake and clears it.
-21. **Tune the signal:** adjust frequency, amplitude and (optionally) phase until your wave matches the target wave. Shows sync in %. Optional interference on the target wave.
-22. **Power cores:** rebooting a core flips it and its neighbors. Turn them all on. Difficulty is how many cores were scrambled (always solvable).
-23. **Intercept packets:** packets run along the line. Click Capture when the marked packet is inside the scanner. The scanner grows with **Intelligence** (2% per point) and with proficiency in a **tool of your choice** (including tools created in Custom D&D 5e), and shrinks with drunkenness.
+23. **Terminal hack:** the screen shows several words among memory "garbage", and the terminal reports the **likeness** (how many letters are in the right position) of each attempt. Hitting the password opens it. When the round's attempts run out, the terminal locks (counts as a mistake) and restarts, with a new password if it is randomized. You can write the words and password, or let the module generate them. In v1.4 the terminal got a **command line**, with three input modes:
+    - **Type and click** (default): clicking a word copies it to the command line and the player confirms with Enter; typing directly works too. Tab completes the word, ↑/↓ recall previous commands.
+    - **Type only:** the words stay on screen, but the password must be written.
+    - **Click only:** as in v1.2.
+    Commands: `help`, `clear` and `scrub` (removes a wrong word; Portuguese `ajuda`, `limpar`, `isca` also work). Option **accept any word of the right length**: players can try words outside the list and get the likeness.
+24. **Code matrix:** pick codes alternating between the highlighted **row** and **column** to build the required sequences in the buffer. The module always plants at least one solving path. A full buffer without the sequences counts as a mistake and clears it.
+25. **Tune the signal:** adjust frequency, amplitude and (optionally) phase until your wave matches the target wave. Shows sync in %. Optional interference on the target wave.
+26. **Power cores:** rebooting a core flips it and its neighbors. Turn them all on. Difficulty is how many cores were scrambled (always solvable).
+27. **Intercept packets:** packets run along the line. Click Capture when the marked packet is inside the scanner. The scanner grows with **Intelligence** (2% per point) and with proficiency in a **tool of your choice** (including tools created in Custom D&D 5e), and shrinks with drunkenness.
 
 ## 6.1 Integrations with other modules
 
@@ -261,6 +286,9 @@ EnigmaForge.interface();                   // open "Customize interface"
 EnigmaForge.prefs();                       // preferences in use for this user
 EnigmaForge.sound("success");              // play a sound (see EnigmaForge.sounds())
 // Library and language (v1.3):
+EnigmaForge.distribute(id);                // open the Distribute window (v1.4)
+await EnigmaForge.giveItem(id, [actor.uuid], { name: "Torn map", consumeOnSolve: true });
+await EnigmaForge.placeObject(id, { img: "icons/svg/chest.svg", size: 1, range: 2, hideOnSolve: true });
 EnigmaForge.library();                     // open the library
 EnigmaForge.libraryList();                 // [{ id, type, category, difficulty, name }]
 await EnigmaForge.importLibrary(["lib-three-doors"], "en"); // created ids
@@ -280,7 +308,9 @@ The `Hooks.on("enigma-forge.ready", api => ...)` hook fires when the API is read
 - **Request timeouts:** if the GM doesn't answer within 12 s, the player gets a warning instead of hanging.
 
 ### Known limits (honest)
-- **Lockpicks** and **dust** are reflex minigames: each pin or swipe result is accepted as the client sends it.
+- **Lockpicks (pins version)** and **dust** are reflex minigames: each pin or swipe result is accepted as the client sends it. The **turn the pick** version is checked by the GM.
+- **Who can open** is checked by the GM on every action, but, like any world data, the puzzle definition lives in the vault journal. The restriction stops a player from opening and playing, not an experienced player from reading the database through the console.
+- **Scene objects:** range is measured in squares, in a straight line, from the token's center to the tile's edge (walls are ignored).
 - Foundry sends the world database to clients. A player who knows the browser console could try to read the vault journal. For tables with that risk, don't put obvious solutions in the text.
 - On items the player owns, they technically have permission to edit flags and remove the lock. Prefer locking items still held by an NPC or in a chest.
 - Labels that come from the dnd5e system (skill, language and condition names) show in Foundry's language, not the one chosen for the module.
@@ -291,11 +321,12 @@ The `Hooks.on("enigma-forge.ready", api => ...)` hook fires when the API is read
 ## 9. What was and wasn't tested
 
 **Tested:**
-- 24 automated logic tests (Node): all 23 types, the 29 library puzzles in both languages, the translation dictionary, validation, ciphers, laser/pipe/sudoku generators, the engine with attempts, lockout, time limit, individual scope, hints, languages, simultaneous actions and 300 random actions per type with no unhandled error.
-- The interface in a real browser (Chromium) with a **simulated** Foundry: all types open and render, the library imports and the imported puzzle solves, themes, sounds, the futuristic types and the integrations (with simulated Item Piles, Alcohol system and Custom D&D 5e). A sweep with the interface in English opens the panel, library, all 29 puzzles, every editor tab for each type and the customization window without finding leftover Portuguese. No JavaScript errors.
+- 33 automated logic tests (Node): all 27 types, the 36 library puzzles in both languages, the translation dictionary, validation, ciphers, laser/pipe/sudoku generators, the engine with attempts, lockout, time limit, individual scope, hints, languages, simultaneous actions and 300 random actions per type with no unhandled error.
+- The interface in a real browser (Chromium) with a **simulated** Foundry: all types open and render, the library imports and the imported puzzle solves, themes, sounds, the futuristic types and the integrations (with simulated Item Piles, Alcohol system and Custom D&D 5e). A sweep with the interface in English opens the panel, library, all 29 puzzles, every editor tab for each type and the customization window without finding leftover Portuguese. In v1.4 also: the library scrolls; the 4 new types, the turning lockpick and the terminal command line play and solve through the interface; the sequence memory mode lights up; peeks flip the stones; the physical keyboard only reaches the last keypad used; and the Distribute window saves who can open, shows only to allowed players, gives items (using the item opens the puzzle and the sheet gets an Interact button), places the scene object, answers correctly for a player with no token, far away and nearby, refuses disallowed players over the socket, and solving removes single-use items and hides the object. Every suite ran 3 times in a row with no failures. No JavaScript errors.
 
 **Not tested (no Foundry install was available):**
 - Running inside real Foundry v14 with dnd5e 6.1 and MidiQOL 14.7.
+- Puzzle items on a real dnd5e 6 sheet (the activity-use hook and the sheet button) and clicking objects on the real Foundry v14 canvas.
 - Clicking a locked door, traps through MidiQOL, sheet rolls, socket sync between two computers, drag and drop, the file picker and the scene control button.
 - The real Item Piles, Alcohol system and Custom D&D 5e modules (tested with simulated versions built from their source code).
 

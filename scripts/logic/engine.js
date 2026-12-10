@@ -74,6 +74,12 @@ export class PuzzleEngine {
     return def;
   }
 
+  /** Enigmas restritos a alguns jogadores (v1.4): os outros não abrem nem agem. */
+  _checkAccess(def, ctx) {
+    if (ctx?.isGM || !def.access || def.access.mode !== "users") return;
+    if (!def.access.users.includes(ctx?.userId)) throw new ValidationError("Este enigma não está disponível para você.");
+  }
+
   _newSession(def, key, userId) {
     const type = getType(def.type);
     const seed = randomSeed();
@@ -164,6 +170,7 @@ export class PuzzleEngine {
   /** Abre o puzzle para um usuário. Devolve tudo que a janela precisa. */
   async open(puzzleId, ctx) {
     const def = await this._def(puzzleId);
+    this._checkAccess(def, ctx);
     const probeKey = this.key(def, ctx.userId);
     return this._locked(probeKey, async () => {
       const s = await this._session(def, ctx.userId);
@@ -198,6 +205,7 @@ export class PuzzleEngine {
       if (!this._rateOk(ctx.userId)) throw new ValidationError("Calma! Ações rápidas demais.");
     }
     const def = await this._def(puzzleId);
+    if (!internal) this._checkAccess(def, ctx);
     const type = getType(def.type);
     const key = ctx.sessionKey && internal ? ctx.sessionKey : this.key(def, ctx.userId);
     let post = null;
@@ -295,6 +303,7 @@ export class PuzzleEngine {
   /** Pede uma pista. Testes de perícia são rolados pelo GM na ficha do personagem. */
   async hint(puzzleId, hintIndex, ctx) {
     const def = await this._def(puzzleId);
+    this._checkAccess(def, ctx);
     const i = Number(hintIndex);
     const h = def.hints[i];
     if (!Number.isInteger(i) || !h) throw new ValidationError("Pista inexistente.");

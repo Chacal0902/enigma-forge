@@ -424,9 +424,10 @@ export const sequence = {
     F("config.symbols", "list", "Símbolos disponíveis (um por linha)"),
     F("secret.order", "text", "Ordem correta (separada por vírgula)", { hint: "Ex.: Sol, Lua, Sol, Estrela" }),
     F("config.strict", "checkbox", "Errar um passo falha na hora"),
-    F("config.showProgress", "checkbox", "Mostrar quantos passos já foram dados")
+    F("config.showProgress", "checkbox", "Mostrar quantos passos já foram dados"),
+    F("config.demo", "number", "Modo memória: quantas vezes o jogador pode ver a sequência piscar (0 = desligado)", { min: 0, max: 9, hint: "Como o jogo de repetir as luzes: os símbolos acendem na ordem certa e o grupo precisa repetir." })
   ],
-  defaults: () => ({ config: { symbols: ["☀ Sol", "☾ Lua", "★ Estrela", "☁ Nuvem"], strict: false, showProgress: true }, secret: { order: "☾ Lua, ☀ Sol, ★ Estrela" } }),
+  defaults: () => ({ config: { symbols: ["☀ Sol", "☾ Lua", "★ Estrela", "☁ Nuvem"], strict: false, showProgress: true, demo: 0 }, secret: { order: "☾ Lua, ☀ Sol, ★ Estrela" } }),
   normalize(def) {
     const symbols = list(def.config.symbols, { max: 16, itemMax: 40 });
     assert(symbols.length >= 2, "Informe pelo menos 2 símbolos.");
@@ -439,14 +440,24 @@ export const sequence = {
       if (i < 0) throw new ValidationError(`O símbolo "${p}" da ordem não existe na lista.`);
       return i;
     });
-    def.config = { symbols, strict: bool(def.config.strict), showProgress: bool(def.config.showProgress, true), length: order.length };
+    def.config = { symbols, strict: bool(def.config.strict), showProgress: bool(def.config.showProgress, true), length: order.length, demo: int(def.config.demo, { min: 0, max: 9, def: 0 }) };
     def.secret = { order: parts.join(", "), indices: order };
   },
-  init: () => ({ state: { pressed: [] }, hidden: {} }),
-  view: def => ({ symbols: def.config.symbols, length: def.config.length, showProgress: def.config.showProgress }),
+  init: def => ({ state: { pressed: [], demosLeft: def.config.demo ?? 0 }, hidden: {} }),
+  view: def => ({ symbols: def.config.symbols, length: def.config.length, showProgress: def.config.showProgress, demo: def.config.demo ?? 0 }),
   act(def, s, action) {
     const st = s.state;
     if (action.op === "reset") { st.pressed = []; return s; }
+    if (action.op === "peek") {
+      // Modo memória: a ordem só sai do Mestre quando alguém pede para ver, e conta os usos.
+      if (!def.config.demo) throw new ValidationError("Este enigma não mostra a sequência.");
+      if (!(st.demosLeft > 0)) throw new ValidationError("Vocês já viram a sequência todas as vezes permitidas.");
+      st.demosLeft -= 1;
+      st.demo = { n: (st.demo?.n ?? 0) + 1, order: [...def.secret.indices] };
+      st.pressed = [];
+      return { ...s, schedule: { ms: 600 * def.secret.indices.length + 1200, action: { op: "_unpeek" } } };
+    }
+    if (action.op === "_unpeek") { if (st.demo) st.demo = { n: st.demo.n }; return s; }
     if (action.op !== "press") throw new ValidationError("Ação desconhecida.");
     const i = index(action.i, def.config.symbols.length, "símbolo");
     st.pressed.push(i);

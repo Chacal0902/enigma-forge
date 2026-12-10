@@ -16,6 +16,8 @@ import { ManagerApp, newDraft } from "./ui/manager-app.js";
 import { EditorApp } from "./ui/editor-app.js";
 import { InterfaceApp, InterfaceMenu } from "./ui/interface-app.js";
 import { LibraryApp, importLibrary } from "./ui/library-app.js";
+import { DistributeApp } from "./ui/distribute-app.js";
+import { registerDistributeHooks, onPuzzleSolved, givePuzzleItem, placePuzzleObject, nearestPuzzleObject, interactWithObject } from "./foundry/distribute.js";
 import { LIBRARY } from "./data/library.js";
 import { registerInterfaceSettings, applyInterface, prefs } from "./ui/interface.js";
 import { playSfx, SFX_EVENTS } from "./ui/sfx.js";
@@ -47,7 +49,10 @@ function buildEngine() {
     broadcast: msg => rpc.emit("state", msg, { to: recipients(msg.userId) }),
     notify: msg => rpc.emit("result", msg, { to: recipients(msg.userId) }),
     runConsequences: (def, ev, ctx) => runConsequences(def, ev, ctx),
-    unlockTargets: (def, ctx) => unlockTargets(def, ctx),
+    unlockTargets: async (def, ctx) => {
+      await unlockTargets(def, ctx);
+      await onPuzzleSolved(def, ctx);
+    },
     actorStats: ctx => actorStats(resolveActor(game.users.get(ctx.userId), ctx.actorUuid)),
     rollCheck: (ctx, hint) => rollCheck(resolveActor(game.users.get(ctx.userId), ctx.actorUuid), hint),
     knowsLanguage: (ctx, lang) => {
@@ -84,8 +89,15 @@ function registerHandlers() {
   rpc.handle("gm.summary", data => requireEngine().summary(str(data.puzzleId)), { gmOnly: true });
   rpc.handle("gm.show", async data => {
     const id = str(data.puzzleId);
-    if (!store.getDefinition(id)) throw new Error("Puzzle não encontrado.");
-    const to = Array.isArray(data.userIds) && data.userIds.length ? data.userIds : null;
+    const def = store.getDefinition(id);
+    if (!def) throw new Error("Puzzle não encontrado.");
+    let to = Array.isArray(data.userIds) && data.userIds.length ? data.userIds.map(String) : null;
+    // Enigma restrito: só quem pode abrir recebe a janela (o Mestre que pediu continua sem ela).
+    if (def.access?.mode === "users") {
+      const allowed = new Set(def.access.users);
+      to = (to ?? game.users.filter(u => !u.isGM).map(u => u.id)).filter(uid => allowed.has(uid));
+      if (!to.length) return true;
+    }
     rpc.emit("show", { puzzleId: id }, { to });
     return true;
   }, { gmOnly: true });
@@ -144,13 +156,18 @@ function registerSettings() {
   });
 
   game.keybindings.register(MODULE_ID, "nearestDoor", {
-    name: t("Interagir com porta trancada próxima"),
-    hint: t("Abre o enigma da porta trancada mais próxima do seu token."),
+    name: t("Interagir com porta trancada ou objeto de enigma próximo"),
+    hint: t("Abre o enigma da porta trancada mais próxima do seu token (ou de um objeto de enigma ao alcance)."),
     editable: [],
     onDown: () => {
       const range = game.settings.get(MODULE_ID, "doorRange") ?? 2;
       const door = nearestLockedDoor(range);
-      if (!door) { notify("info", "Nenhuma porta trancada por enigma por perto."); return true; }
+      if (!door) {
+        const obj = nearestPuzzleObject();
+        if (obj) { interactWithObject(obj); return true; }
+        notify("info", "Nenhuma porta trancada ou objeto de enigma por perto.");
+        return true;
+      }
       openPuzzle(door.getFlag(MODULE_ID, "lock").puzzleId, { source: door.uuid });
       return true;
     }
@@ -232,6 +249,9 @@ function buildApi() {
     manager: () => ManagerApp.show(),
     interface: () => InterfaceApp.show(),
     library: () => LibraryApp.show(),
+    distribute: id => { gmOnly(); return DistributeApp.open(id); },
+    async giveItem(id, actorUuids, opts = {}) { gmOnly(); const d = store.getDefinition(id); if (!d) throw new Error("Puzzle não encontrado."); return givePuzzleItem(d, Array.isArray(actorUuids) ? actorUuids : [actorUuids], opts); },
+    async placeObject(id, opts = {}) { gmOnly(); const d = store.getDefinition(id); if (!d) throw new Error("Puzzle não encontrado."); return placePuzzleObject(d, opts); },
     libraryList: () => LIBRARY.map(e => ({ id: e.id, type: e.type, category: e.category, difficulty: e.difficulty, name: e[uiLang()]?.name ?? e.pt.name })),
     importLibrary: (ids, lang) => importLibrary(Array.isArray(ids) ? ids : [ids], lang ? { lang } : undefined),
     language: () => uiLang(),
@@ -285,6 +305,7 @@ Hooks.once("ready", async () => {
   registerClientEvents();
   registerHandlers();
   registerLockHooks((id, opts) => { playSfx("locked"); return openPuzzle(id, opts); });
+  registerDistributeHooks((id, opts) => openPuzzle(id, opts));
   applyInterface();
   configureConsequences({
     emit: (name, data) => rpc.emit(name, data),

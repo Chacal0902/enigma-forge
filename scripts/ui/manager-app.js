@@ -10,6 +10,7 @@ import { rpc } from "../foundry/socket.js";
 import { lockDocument, removeLock, relockDocument } from "../foundry/locks.js";
 import { EditorApp } from "./editor-app.js";
 import { LibraryApp } from "./library-app.js";
+import { DistributeApp } from "./distribute-app.js";
 import { openPuzzle } from "./puzzle-app.js";
 import { h, icon } from "./dom.js";
 import { prefs } from "./interface.js";
@@ -113,9 +114,11 @@ export class ManagerApp extends ApplicationV2 {
           h("span", { class: "ef-puzzle-name" }, d.name),
           h("span", { class: "ef-muted" }, type?.label ?? `tipo desconhecido (${d.type})`),
           d.targets?.length ? h("span", { class: "ef-badge" }, icon("fa-solid fa-lock"), ` ${d.targets.length}`) : null,
+          d.access?.mode === "users" ? h("span", { class: "ef-badge", title: "Só jogadores escolhidos podem abrir" }, icon("fa-solid fa-user-lock"), ` ${d.access.users.length}`) : null,
           h("span", { class: "ef-spacer" }),
           this._b("fa-solid fa-play", "Abrir / testar", "open", d.id),
           this._b("fa-solid fa-users", "Mostrar aos jogadores", "show", d.id),
+          this._b("fa-solid fa-share-nodes", "Distribuir (jogadores escolhidos, item, objeto na cena)", "distribute", d.id),
           this._b("fa-solid fa-pen", "Editar", "edit", d.id),
           this._b("fa-solid fa-arrow-rotate-left", "Reiniciar progresso", "reset", d.id),
           this._b("fa-solid fa-copy", "Duplicar", "duplicate", d.id),
@@ -275,6 +278,7 @@ export class ManagerApp extends ApplicationV2 {
         case "import": return this._import();
         case "interface": return globalThis.EnigmaForge?.interface?.();
         case "library": return LibraryApp.show();
+        case "distribute": return DistributeApp.open(id);
       }
     } catch (err) {
       log.error(`Ação ${act}`, err);

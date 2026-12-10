@@ -33,7 +33,7 @@ export const terminal = {
   theme: "terminal",
   label: "Invasão de terminal",
   icon: "fa-solid fa-terminal",
-  description: "Um terminal mostra várias palavras. Escolha uma: o sistema diz quantas letras estão na posição certa. Ache a senha antes de acabarem as tentativas.",
+  description: "Um terminal mostra várias palavras no meio da memória. Selecione uma palavra ou digite o código na linha de comando: o sistema diz quantas letras estão na posição certa. Ache a senha antes de acabarem as tentativas.",
   fields: [
     F("config.words", "list", "Palavras na tela (uma por linha, de preferência do mesmo tamanho)", { hint: "Deixe vazio para gerar sozinho com o tamanho e a quantidade abaixo." }),
     F("secret.password", "text", "Senha (uma das palavras acima)", { hint: "Deixe vazio para sortear uma senha diferente a cada vez que o terminal reinicia." }),
@@ -42,9 +42,15 @@ export const terminal = {
     F("config.tries", "number", "Tentativas por rodada (1 a 8)", { min: 1, max: 8 }),
     F("config.scrubs", "number", "Usos de “Remover isca” por rodada (0 a 5)", { min: 0, max: 5 }),
     F("config.header", "text", "Cabeçalho do terminal"),
-    F("config.newPassword", "checkbox", "Sortear outra senha quando o terminal travar (só com senha sorteada)")
+    F("config.newPassword", "checkbox", "Sortear outra senha quando o terminal travar (só com senha sorteada)"),
+    F("config.inputMode", "select", "Como o jogador entra a senha", { options: [
+      { value: "both", label: "Selecionar e digitar (clicar na palavra joga ela na linha de comando)" },
+      { value: "type", label: "Só digitar (as palavras aparecem, mas é preciso escrever)" },
+      { value: "click", label: "Só selecionar (clicar já testa a palavra)" }
+    ] }),
+    F("config.allowAny", "checkbox", "Aceitar qualquer palavra digitada do tamanho certo (também mostra a semelhança)")
   ],
-  defaults: () => ({ config: { words: [], wordLength: 6, count: 10, tries: 4, scrubs: 1, header: "FORJA-OS v2.7 · ACESSO RESTRITO", newPassword: true }, secret: { password: "" } }),
+  defaults: () => ({ config: { words: [], wordLength: 6, count: 10, tries: 4, scrubs: 1, header: "FORJA-OS v2.7 · ACESSO RESTRITO", newPassword: true, inputMode: "both", allowAny: false }, secret: { password: "" } }),
   normalize(def, warn, rng) {
     const len = int(def.config.wordLength, { min: 4, max: 8, def: 6 });
     const count = int(def.config.count, { min: 6, max: 16, def: 10 });
@@ -62,7 +68,9 @@ export const terminal = {
       tries: int(def.config.tries, { min: 1, max: 8, def: 4 }),
       scrubs: int(def.config.scrubs, { min: 0, max: 5, def: 1 }),
       header: str(def.config.header, { max: 80 }).trim() || "FORJA-OS v2.7 · ACESSO RESTRITO",
-      newPassword: bool(def.config.newPassword, true)
+      newPassword: bool(def.config.newPassword, true),
+      inputMode: oneOf(def.config.inputMode, ["both", "type", "click"], "both"),
+      allowAny: bool(def.config.allowAny, false)
     };
     def.secret = { password: pw };
   },
@@ -76,7 +84,7 @@ export const terminal = {
     };
   },
   init(def, rng) { return terminal._round(def, rng); },
-  view: def => ({ words: def.config.words, tries: def.config.tries, scrubs: def.config.scrubs, header: def.config.header }),
+  view: def => ({ words: def.config.words, tries: def.config.tries, scrubs: def.config.scrubs, header: def.config.header, inputMode: def.config.inputMode, allowAny: def.config.allowAny }),
   act(def, s, action) {
     const st = s.state;
     const n = def.config.words.length;
@@ -88,8 +96,25 @@ export const terminal = {
       st.scrubsLeft -= 1;
       return { ...s, notice: "Uma isca foi removida da memória." };
     }
-    if (action.op !== "guess") throw new ValidationError("Ação desconhecida.");
-    const i = index(action.i, n, "palavra");
+    let i;
+    if (action.op === "guess") {
+      if (def.config.inputMode === "type") throw new ValidationError("Neste terminal é preciso digitar a senha.");
+      i = index(action.i, n, "palavra");
+    } else if (action.op === "type") {
+      if (def.config.inputMode === "click") throw new ValidationError("Neste terminal é preciso selecionar uma palavra.");
+      const text = toBasicLatin(str(action.text, { max: 32 })).replace(/[^A-Z0-9]/g, "");
+      if (!text) throw new ValidationError("Digite uma palavra.");
+      i = def.config.words.indexOf(text);
+      if (i < 0) {
+        const pwWord = def.config.words[s.hidden.pw];
+        if (!def.config.allowAny) throw new ValidationError("> Palavra fora da memória. Escolha uma das palavras na tela.");
+        if (text.length !== pwWord.length) throw new ValidationError(`> Tamanho inválido: a senha tem ${pwWord.length} caracteres.`);
+        if (st.guesses.some(g => g.text === text)) throw new ValidationError("Essa palavra já foi testada.");
+        st.guesses.push({ i: -1, text, like: likeness(text, pwWord) });
+        st.left -= 1;
+        return st.left > 0 ? s : terminal._lock(def, s);
+      }
+    } else throw new ValidationError("Ação desconhecida.");
     if (st.removed.includes(i)) throw new ValidationError("Essa palavra foi removida.");
     if (st.guesses.some(g => g.i === i)) throw new ValidationError("Essa palavra já foi testada.");
     if (i === s.hidden.pw) {
@@ -99,6 +124,10 @@ export const terminal = {
     st.guesses.push({ i, like: likeness(def.config.words[i], def.config.words[s.hidden.pw]) });
     st.left -= 1;
     if (st.left > 0) return s;
+    return terminal._lock(def, s);
+  },
+  _lock(def, s) {
+    const st = s.state;
     // Travou: nova rodada (a senha muda se for sorteada e o Mestre quiser).
     const rounds = st.rounds + 1;
     const seed = (s.hidden.seed * 1103515245 + 12345) >>> 0;
