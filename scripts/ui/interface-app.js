@@ -7,6 +7,7 @@ import { h, icon } from "./dom.js";
 import { UI_DEFAULTS, WORLD_ONLY, PATTERNS, THEMES, FONTS, SFX_KITS, worldPrefs, clientPrefs, prefs, applyInterface, savePrefs, themeKit } from "./interface.js";
 import { SFX_EVENTS, playSfx } from "./sfx.js";
 import { compat } from "../constants.js";
+import { t as tr } from "../i18n.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -42,7 +43,7 @@ export class InterfaceApp extends ApplicationV2 {
     this.saved = false;
   }
 
-  get title() { return "Forja de Enigmas: personalizar interface"; }
+  get title() { return tr("Forja de Enigmas: personalizar interface"); }
 
   _load() {
     this.draft = this.scope === "world" ? { ...worldPrefs() } : { ...prefs(), ...clientPrefs() };
@@ -246,7 +247,7 @@ export class InterfaceApp extends ApplicationV2 {
               h("span", { class: "ef-badge ef-attempts" }, "Tentativas: 1/3"),
               h("span", { class: "ef-family" }, "Fechaduras")),
             h("div", { class: "ef-hints" }, h("ul", {}, h("li", { class: "ef-hint revealed" }, icon("fa-solid fa-lightbulb"), " A resposta ecoa nas paredes.")))))),
-      h("p", { class: "ef-hint-text" }, `Kit de sons: ${SFX_KITS[p.sfxKit]?.label ?? `${SFX_KITS[themeKit(theme)].label} (do tema)`}`));
+      h("p", { class: "ef-hint-text" }, tr("Kit de sons: {0}", { 0: p.sfxKit && SFX_KITS[p.sfxKit] ? tr(SFX_KITS[p.sfxKit].label) : tr("{0} (do tema)", { 0: tr(SFX_KITS[themeKit(theme)].label) }) })));
   }
 
   /* ------------------------------ eventos ------------------------------ */
@@ -345,7 +346,7 @@ export class InterfaceApp extends ApplicationV2 {
       notify("info", "Interface salva.");
       this.close();
     } catch (err) {
-      notify("error", `Não consegui salvar: ${err.message}`);
+      notify("error", tr("Não consegui salvar: {0}", { 0: err.message }));
     }
   }
 
@@ -361,7 +362,7 @@ export class InterfaceApp extends ApplicationV2 {
         for (const k of Object.keys(UI_DEFAULTS)) if (k in src) this.draft[k] = src[k];
         this._rerender();
         notify("info", "Preferências carregadas. Confira e clique em Salvar.");
-      } catch (err) { notify("error", `Arquivo inválido: ${err.message}`); }
+      } catch (err) { notify("error", tr("Arquivo inválido: {0}", { 0: err.message })); }
     });
     input.click();
   }

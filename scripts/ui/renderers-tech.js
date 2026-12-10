@@ -3,6 +3,7 @@
  * mount(el, ctx) → { update(session), destroy() }
  */
 import { h, s, icon } from "./dom.js";
+import { t } from "../i18n.js";
 
 const btn = (label, onClick, extra = {}) => h("button", { type: "button", class: ["ef-btn", extra.class], title: extra.title, disabled: extra.disabled, dataset: extra.dataset, onclick: ev => { ev.preventDefault(); onClick(ev); } }, label);
 
@@ -16,6 +17,7 @@ function hashStr(str) { let x = 2166136261; for (const ch of str) { x ^= ch.char
 /* ------------------------- invasão de terminal ------------------------- */
 const terminal = (el, ctx) => {
   const { words, tries, scrubs, header } = ctx.view;
+  const mode = ctx.view.inputMode ?? "click";
   let session = ctx.session;
   const JUNK = "!@#$%^&*()[]{}<>?/\\|;:'\",.=+-_~";
   const rng = seeded(hashStr(words.join("")));
@@ -26,34 +28,124 @@ const terminal = (el, ctx) => {
     const addr = `0x${(0xF4A0 + i * 12 + Math.floor(rng() * 8)).toString(16).toUpperCase()}`;
     return { i, w, pre, post, addr };
   });
-  const draw = () => {
+  const local = []; // linhas só deste cliente (ajuda, erros de digitação)
+  const history = [];
+  let histPos = -1;
+  let busy = false;
+
+  const dumpEl = h("div", { class: "ef-term-dump" });
+  const logEl = h("div", { class: "ef-term-log" });
+  const triesEl = h("div", { class: "ef-term-tries" });
+  const toolsEl = h("div", { class: "ef-term-tools" });
+  const input = h("input", {
+    type: "text", class: "ef-term-input", maxlength: 32, autocomplete: "off", spellcheck: "false",
+    placeholder: mode === "click" ? "" : "digite a senha ou “ajuda”", "aria-label": "Linha de comando"
+  });
+  const cmdLine = mode === "click" ? null : h("form", { class: "ef-term-cmd", onsubmit: ev => { ev.preventDefault(); run(input.value); } },
+    h("span", { class: "ef-term-prompt" }, ">"), input,
+    h("button", { type: "submit", class: "ef-btn ef-btn-small" }, icon("fa-solid fa-turn-down"), " Enter"));
+
+  const say = (text, cls = "") => { local.push({ text, cls, at: (session.state.guesses ?? []).length, round: session.state.rounds ?? 0 }); if (local.length > 40) local.shift(); drawLog(); };
+
+  const HELP = ["Comandos:", "  <palavra>  testa a senha", "  isca       remove uma palavra errada da memória", "  limpar     limpa esta tela", "  ajuda      mostra esta lista"];
+  async function run(raw) {
+    const text = String(raw ?? "").trim();
+    if (!text || busy) return;
+    history.unshift(text); if (history.length > 20) history.pop();
+    histPos = -1;
+    input.value = "";
+    const cmd = text.toLowerCase();
+    say(`> ${text.toUpperCase()}`, "ef-term-echo");
+    if (["ajuda", "help", "?"].includes(cmd)) { for (const l of HELP) say(l, "ef-muted"); return; }
+    if (["limpar", "clear", "cls"].includes(cmd)) { local.length = 0; cleared = (session.state.guesses ?? []).length; drawLog(); return; }
+    if (["isca", "scrub", "remover"].includes(cmd)) {
+      busy = true;
+      try { await ctx.send({ op: "scrub" }, { quiet: true, rethrow: true }); }
+      catch (err) { say(`> ${err.message}`, "ef-term-bad"); }
+      finally { busy = false; }
+      return;
+    }
+    busy = true;
+    try { await ctx.send({ op: "type", text }, { quiet: true, rethrow: true }); }
+    catch (err) { say(err.message.startsWith(">") ? err.message : `> ${err.message}`, "ef-term-bad"); }
+    finally { busy = false; input.focus(); }
+  }
+  let cleared = 0;
+  input.addEventListener("keydown", ev => {
+    if (ev.key === "ArrowUp" && history.length) { histPos = Math.min(history.length - 1, histPos + 1); input.value = history[histPos]; ev.preventDefault(); }
+    else if (ev.key === "ArrowDown") { histPos = Math.max(-1, histPos - 1); input.value = histPos >= 0 ? history[histPos] : ""; ev.preventDefault(); }
+    else if (ev.key === "Tab") {
+      // Completa com a palavra da memória que começa igual.
+      const v = input.value.trim().toUpperCase();
+      const removed = new Set(session.state.removed ?? []);
+      const hit = v && words.find((w, i) => w.startsWith(v) && !removed.has(i));
+      if (hit) { input.value = hit; ev.preventDefault(); }
+    }
+  });
+
+  const pick = l => {
+    if (mode === "click") return ctx.send({ op: "guess", i: l.i });
+    input.value = l.w;
+    input.focus();
+    input.setSelectionRange?.(l.w.length, l.w.length);
+    ctx.sfx?.("type");
+  };
+
+  const drawDump = () => {
     const st = session.state;
-    const guessed = new Map((st.guesses ?? []).map(g => [g.i, g]));
+    const guessed = new Map((st.guesses ?? []).filter(g => g.i >= 0).map(g => [g.i, g]));
     const removed = new Set(st.removed ?? []);
-    const left = st.left ?? tries;
-    const dump = h("div", { class: "ef-term-dump" }, lines.map(l => {
+    dumpEl.replaceChildren(...lines.map(l => {
       const g = guessed.get(l.i);
       const gone = removed.has(l.i);
-      const word = gone ? ".".repeat(l.w.length)
-        : btn(l.w, () => ctx.send({ op: "guess", i: l.i }), { class: ["ef-term-word", g && "tried", g?.ok && "ok"], disabled: !!g });
-      return h("div", { class: "ef-term-line" }, h("span", { class: "ef-term-addr" }, l.addr), " ", h("span", { class: "ef-term-junk" }, l.pre), word, h("span", { class: "ef-term-junk" }, l.post));
+      let word;
+      if (gone) word = h("span", { class: "ef-term-gone" }, ".".repeat(l.w.length));
+      else if (mode === "type") word = h("span", { class: ["ef-term-word", "ef-term-static", g && "tried", g?.ok && "ok"], notr: true }, l.w);
+      else word = h("button", { type: "button", class: ["ef-btn", "ef-term-word", g && "tried", g?.ok && "ok"], disabled: !!g, notr: true, onclick: ev => { ev.preventDefault(); pick(l); } }, l.w);
+      return h("div", { class: "ef-term-line" }, h("span", { class: "ef-term-addr", notr: true }, l.addr), " ", h("span", { class: "ef-term-junk", notr: true }, l.pre), word, h("span", { class: "ef-term-junk", notr: true }, l.post));
     }));
-    const logLines = [];
-    if (st.lastLock && !(st.guesses ?? []).length) logLines.push(h("div", { class: "ef-term-bad" }, "> TERMINAL TRAVADO. REINICIANDO…"));
-    for (const g of st.guesses ?? []) {
-      logLines.push(h("div", {}, `> ${words[g.i]}`));
-      logLines.push(h("div", { class: g.ok ? "ef-term-ok" : "ef-term-bad" }, g.ok ? "> ACESSO LIBERADO" : `> Acesso negado · semelhança ${g.like}/${words[g.i].length}`));
-    }
-    const log = h("div", { class: "ef-term-log" }, logLines.length ? logLines : h("div", { class: "ef-muted" }, "> aguardando entrada_"));
-    const triesEl = h("div", { class: "ef-term-tries" }, "TENTATIVAS: ", Array.from({ length: tries }, (_, i) => h("span", { class: ["ef-term-block", i < left && "on"] })));
-    const tools = scrubs > 0 ? btn([icon("fa-solid fa-broom"), ` Remover isca (${st.scrubsLeft ?? 0})`], () => ctx.send({ op: "scrub" }), { class: "ef-btn-small", disabled: !(st.scrubsLeft > 0) }) : null;
-    el.replaceChildren(h("div", { class: "ef-terminal" },
-      h("div", { class: "ef-term-header" }, header),
-      h("div", { class: "ef-row ef-row-between" }, triesEl, tools),
-      h("div", { class: "ef-term-body" }, dump, log)));
+    const left = st.left ?? tries;
+    triesEl.replaceChildren(t("TENTATIVAS: "), ...Array.from({ length: tries }, (_, i) => h("span", { class: ["ef-term-block", i < left && "on"] })));
+    toolsEl.replaceChildren(scrubs > 0 ? h("button", { type: "button", class: "ef-btn ef-btn-small", disabled: !(st.scrubsLeft > 0), onclick: ev => { ev.preventDefault(); ctx.send({ op: "scrub" }); } }, icon("fa-solid fa-broom"), ` ${t("Remover isca ({0})", { 0: st.scrubsLeft ?? 0 })}`) : "");
   };
-  draw();
-  return { update(next) { session = next; draw(); }, destroy() {} };
+
+  const drawLog = () => {
+    const st = session.state;
+    const out = [];
+    if (st.lastLock && !(st.guesses ?? []).length) out.push(h("div", { class: "ef-term-bad" }, "> TERMINAL TRAVADO. REINICIANDO…"));
+    const guesses = st.guesses ?? [];
+    const round = st.rounds ?? 0;
+    const mine = local.filter(x => x.round === round);
+    for (let k = 0; k <= guesses.length; k++) {
+      if (k >= cleared) {
+        for (const x of mine.filter(m => m.at === k)) out.push(h("div", { class: x.cls, notr: x.cls === "ef-term-echo" }, x.text));
+      }
+      const g = guesses[k];
+      if (!g || k < cleared) continue;
+      const word = g.i >= 0 ? words[g.i] : g.text;
+      if (!mine.some(m => m.at === k && m.text === `> ${word}`)) out.push(h("div", { notr: true }, `> ${word}`));
+      out.push(h("div", { class: g.ok ? "ef-term-ok" : "ef-term-bad" }, g.ok ? "> ACESSO LIBERADO" : t("> Acesso negado · semelhança {0}/{1}", { 0: g.like, 1: word.length })));
+    }
+    if (!out.length) out.push(h("div", { class: "ef-muted" }, mode === "click" ? "> aguardando entrada_" : "> digite “ajuda” para ver os comandos_"));
+    logEl.replaceChildren(...out);
+    logEl.scrollTop = logEl.scrollHeight;
+  };
+
+  el.replaceChildren(h("div", { class: ["ef-terminal", `ef-term-mode-${mode}`] },
+    h("div", { class: "ef-term-header", notr: true }, header),
+    h("div", { class: "ef-row ef-row-between" }, triesEl, toolsEl),
+    h("div", { class: "ef-term-body" }, dumpEl, h("div", { class: "ef-term-right" }, logEl, cmdLine))));
+  drawDump(); drawLog();
+  if (cmdLine) setTimeout(() => input.focus(), 50);
+  return {
+    update(next) {
+      const prevRound = session.state.rounds ?? 0;
+      session = next;
+      if ((next.state.rounds ?? 0) !== prevRound) cleared = 0;
+      drawDump(); drawLog();
+    },
+    destroy() {}
+  };
 };
 
 /* --------------------------- matriz de códigos --------------------------- */
@@ -182,7 +274,7 @@ const packets = (el, ctx) => {
   const layout = () => {
     const got = session.state.got ?? 0;
     bar.replaceChildren(...Array.from({ length: captures }, (_, i) => h("span", { class: ["ef-pk-cell", i < got && "on"] })));
-    info.textContent = `Scanner: ${Math.round(windowPct)}%. Erros: ${session.state.misses ?? 0}. Dica: depois do primeiro clique, a barra de espaço também captura.`;
+    info.textContent = t("Scanner: {0}%. Erros: {1}. Dica: depois do primeiro clique, a barra de espaço também captura.", { 0: Math.round(windowPct), 1: session.state.misses ?? 0 });
   };
   const frame = now => {
     const dt = Math.min(64, now - last); last = now;

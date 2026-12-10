@@ -15,14 +15,23 @@ import { openPuzzle, registerClientEvents } from "./ui/puzzle-app.js";
 import { ManagerApp, newDraft } from "./ui/manager-app.js";
 import { EditorApp } from "./ui/editor-app.js";
 import { InterfaceApp, InterfaceMenu } from "./ui/interface-app.js";
+import { LibraryApp, importLibrary } from "./ui/library-app.js";
+import { DistributeApp } from "./ui/distribute-app.js";
+import { registerDistributeHooks, onPuzzleSolved, givePuzzleItem, placePuzzleObject, nearestPuzzleObject, interactWithObject } from "./foundry/distribute.js";
+import { LIBRARY } from "./data/library.js";
 import { registerInterfaceSettings, applyInterface, prefs } from "./ui/interface.js";
 import { playSfx, SFX_EVENTS } from "./ui/sfx.js";
+import { t, uiLang, clearI18nCache } from "./i18n.js";
 
 let engine = null;
 
 /** Entrada do menu de configurações: só abre o painel único (evita duas janelas com o mesmo id). */
 class ManagerMenu extends foundry.applications.api.ApplicationV2 {
   render() { ManagerApp.show(); return this; }
+}
+
+class LibraryMenu extends foundry.applications.api.ApplicationV2 {
+  render() { LibraryApp.show(); return this; }
 }
 
 function recipients(userId) {
@@ -40,7 +49,10 @@ function buildEngine() {
     broadcast: msg => rpc.emit("state", msg, { to: recipients(msg.userId) }),
     notify: msg => rpc.emit("result", msg, { to: recipients(msg.userId) }),
     runConsequences: (def, ev, ctx) => runConsequences(def, ev, ctx),
-    unlockTargets: (def, ctx) => unlockTargets(def, ctx),
+    unlockTargets: async (def, ctx) => {
+      await unlockTargets(def, ctx);
+      await onPuzzleSolved(def, ctx);
+    },
     actorStats: ctx => actorStats(resolveActor(game.users.get(ctx.userId), ctx.actorUuid)),
     rollCheck: (ctx, hint) => rollCheck(resolveActor(game.users.get(ctx.userId), ctx.actorUuid), hint),
     knowsLanguage: (ctx, lang) => {
@@ -77,8 +89,15 @@ function registerHandlers() {
   rpc.handle("gm.summary", data => requireEngine().summary(str(data.puzzleId)), { gmOnly: true });
   rpc.handle("gm.show", async data => {
     const id = str(data.puzzleId);
-    if (!store.getDefinition(id)) throw new Error("Puzzle não encontrado.");
-    const to = Array.isArray(data.userIds) && data.userIds.length ? data.userIds : null;
+    const def = store.getDefinition(id);
+    if (!def) throw new Error("Puzzle não encontrado.");
+    let to = Array.isArray(data.userIds) && data.userIds.length ? data.userIds.map(String) : null;
+    // Enigma restrito: só quem pode abrir recebe a janela (o Mestre que pediu continua sem ela).
+    if (def.access?.mode === "users") {
+      const allowed = new Set(def.access.users);
+      to = (to ?? game.users.filter(u => !u.isGM).map(u => u.id)).filter(uid => allowed.has(uid));
+      if (!to.length) return true;
+    }
     rpc.emit("show", { puzzleId: id }, { to });
     return true;
   }, { gmOnly: true });
@@ -96,49 +115,70 @@ function registerHandlers() {
 /* ------------------------------ configurações ------------------------------ */
 
 function registerSettings() {
+  game.settings.register(MODULE_ID, "language", {
+    name: t("Idioma da Forja de Enigmas"),
+    hint: t("Automático segue o idioma do Foundry (português para pt-BR, inglês para os outros)."),
+    scope: "client", config: true, type: String, default: "auto",
+    choices: { auto: t("Automático"), "pt-BR": "Português (Brasil)", en: "English" },
+    requiresReload: true,
+    onChange: () => clearI18nCache()
+  });
   game.settings.register(MODULE_ID, "gmBypass", {
-    name: "O Mestre ignora as fechaduras",
-    hint: "Com isso ligado, o Mestre abre fichas e usa itens trancados normalmente. Shift + clique numa porta trancada abre o enigma para testar.",
+    name: t("O Mestre ignora as fechaduras"),
+    hint: t("Com isso ligado, o Mestre abre fichas e usa itens trancados normalmente. Shift + clique numa porta trancada abre o enigma para testar."),
     scope: "world", config: true, type: Boolean, default: true
   });
   game.settings.register(MODULE_ID, "doorRange", {
-    name: "Alcance do atalho de porta (em quadrados)",
-    hint: "Distância máxima para o atalho “Interagir com porta trancada” encontrar uma porta.",
+    name: t("Alcance do atalho de porta (em quadrados)"),
+    hint: t("Distância máxima para o atalho “Interagir com porta trancada” encontrar uma porta."),
     scope: "world", config: true, type: Number, default: 2, range: { min: 1, max: 10, step: 1 }
   });
   game.settings.register(MODULE_ID, "alcoholEffects", {
-    name: "Embriaguez atrapalha os enigmas (Alcohol system)",
-    hint: "Com o módulo Alcohol system for DnD 5e ativo, personagens embriagados veem o enigma balançar e embaçar, e têm uma janela menor nas gazuas e nos pacotes.",
+    name: t("Embriaguez atrapalha os enigmas (Alcohol system)"),
+    hint: t("Com o módulo Alcohol system for DnD 5e ativo, personagens embriagados veem o enigma balançar e embaçar, e têm uma janela menor nas gazuas e nos pacotes."),
     scope: "world", config: true, type: Boolean, default: true
   });
   game.settings.registerMenu(MODULE_ID, "manager", {
-    name: "Painel de enigmas",
-    label: "Abrir o painel",
-    hint: "Criar, editar e gerenciar enigmas.",
+    name: t("Painel de enigmas"),
+    label: t("Abrir o painel"),
+    hint: t("Criar, editar e gerenciar enigmas."),
     icon: "fa-solid fa-dungeon",
     type: ManagerMenu,
     restricted: true
   });
+  game.settings.registerMenu(MODULE_ID, "library", {
+    name: t("Biblioteca de enigmas"),
+    label: t("Abrir a biblioteca"),
+    hint: t("Enigmas prontos para usar. Importe um ou vários: eles entram no seu painel e podem ser editados à vontade."),
+    icon: "fa-solid fa-book-atlas",
+    type: LibraryMenu,
+    restricted: true
+  });
 
   game.keybindings.register(MODULE_ID, "nearestDoor", {
-    name: "Interagir com porta trancada próxima",
-    hint: "Abre o enigma da porta trancada mais próxima do seu token.",
+    name: t("Interagir com porta trancada ou objeto de enigma próximo"),
+    hint: t("Abre o enigma da porta trancada mais próxima do seu token (ou de um objeto de enigma ao alcance)."),
     editable: [],
     onDown: () => {
       const range = game.settings.get(MODULE_ID, "doorRange") ?? 2;
       const door = nearestLockedDoor(range);
-      if (!door) { notify("info", "Nenhuma porta trancada por enigma por perto."); return true; }
+      if (!door) {
+        const obj = nearestPuzzleObject();
+        if (obj) { interactWithObject(obj); return true; }
+        notify("info", "Nenhuma porta trancada ou objeto de enigma por perto.");
+        return true;
+      }
       openPuzzle(door.getFlag(MODULE_ID, "lock").puzzleId, { source: door.uuid });
       return true;
     }
   });
   game.keybindings.register(MODULE_ID, "openInterface", {
-    name: "Personalizar interface da Forja de Enigmas",
+    name: t("Personalizar interface da Forja de Enigmas"),
     editable: [],
     onDown: () => { InterfaceApp.show(); return true; }
   });
   game.keybindings.register(MODULE_ID, "openManager", {
-    name: "Abrir o painel de enigmas (Mestre)",
+    name: t("Abrir o painel de enigmas (Mestre)"),
     editable: [],
     restricted: true,
     onDown: () => { ManagerApp.show(); return true; }
@@ -156,7 +196,7 @@ function registerEnricher() {
       a.className = "ef-inline content-link";
       a.dataset.puzzleId = match[1];
       a.innerHTML = '<i class="fa-solid fa-puzzle-piece"></i> ';
-      a.append(document.createTextNode(match[2] ?? "Enigma"));
+      a.append(document.createTextNode(match[2] ?? t("Enigma")));
       return a;
     }
   });
@@ -177,7 +217,7 @@ function registerSceneControl() {
     try {
       const tool = {
         name: "enigma-forge",
-        title: "Forja de Enigmas",
+        title: t("Forja de Enigmas"),
         icon: "fa-solid fa-dungeon",
         button: true,
         visible: true,
@@ -208,6 +248,13 @@ function buildApi() {
     open: (id, opts) => openPuzzle(id, opts),
     manager: () => ManagerApp.show(),
     interface: () => InterfaceApp.show(),
+    library: () => LibraryApp.show(),
+    distribute: id => { gmOnly(); return DistributeApp.open(id); },
+    async giveItem(id, actorUuids, opts = {}) { gmOnly(); const d = store.getDefinition(id); if (!d) throw new Error("Puzzle não encontrado."); return givePuzzleItem(d, Array.isArray(actorUuids) ? actorUuids : [actorUuids], opts); },
+    async placeObject(id, opts = {}) { gmOnly(); const d = store.getDefinition(id); if (!d) throw new Error("Puzzle não encontrado."); return placePuzzleObject(d, opts); },
+    libraryList: () => LIBRARY.map(e => ({ id: e.id, type: e.type, category: e.category, difficulty: e.difficulty, name: e[uiLang()]?.name ?? e.pt.name })),
+    importLibrary: (ids, lang) => importLibrary(Array.isArray(ids) ? ids : [ids], lang ? { lang } : undefined),
+    language: () => uiLang(),
     prefs: () => prefs(),
     applyInterface: () => applyInterface(),
     sound: (event, opts) => playSfx(event, { force: true, ...opts }),
@@ -258,6 +305,7 @@ Hooks.once("ready", async () => {
   registerClientEvents();
   registerHandlers();
   registerLockHooks((id, opts) => { playSfx("locked"); return openPuzzle(id, opts); });
+  registerDistributeHooks((id, opts) => openPuzzle(id, opts));
   applyInterface();
   configureConsequences({
     emit: (name, data) => rpc.emit(name, data),

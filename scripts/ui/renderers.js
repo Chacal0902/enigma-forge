@@ -9,6 +9,8 @@ import { h, s, icon } from "./dom.js";
 import { parseLaserGrid, simulateLasers, pipesPowered } from "../logic/types-engine.js";
 import { RUNES } from "../logic/types-lock.js";
 import { TECH_RENDERERS } from "./renderers-tech.js";
+import { EXTRA_RENDERERS } from "./renderers-extra.js";
+import { t } from "../i18n.js";
 
 /** Renderizador que redesenha tudo a cada atualização (para puzzles pequenos). */
 const simple = render => (el, ctx) => {
@@ -21,7 +23,7 @@ const simple = render => (el, ctx) => {
 const btn = (label, onClick, extra = {}) => h("button", { type: "button", class: ["ef-btn", extra.class], title: extra.title, disabled: extra.disabled, onclick: ev => { ev.preventDefault(); onClick(ev); } }, label);
 
 /* ------------------------------- teclado ------------------------------- */
-const keypad = simple((ctx, sess) => {
+const keypadBoard = (ctx, sess) => {
   const { alphabet, masked, length } = ctx.view;
   const entry = sess.state.entry ?? [];
   const slots = h("div", { class: "ef-slots" }, Array.from({ length }, (_, i) =>
@@ -31,8 +33,35 @@ const keypad = simple((ctx, sess) => {
     btn([icon("fa-solid fa-delete-left"), " Apagar"], () => ctx.send({ op: "back" })),
     btn("Limpar", () => ctx.send({ op: "clear" })),
     btn([icon("fa-solid fa-key"), " Abrir"], () => ctx.send({ op: "submit" }), { class: "ef-btn-primary", disabled: entry.length < length }));
-  return h("div", { class: "ef-keypad" }, slots, keys, controls);
-});
+  return h("div", { class: "ef-keypad" }, slots, keys, controls,
+    h("p", { class: "ef-muted ef-kbd-hint" }, "Dica: dá para digitar pelo teclado (Backspace apaga, Enter abre)."));
+};
+let lastKeypad = null;
+const keypad = (el, ctx) => {
+  let session = ctx.session;
+  const draw = () => el.replaceChildren(keypadBoard(ctx, session));
+  // Teclado físico: vale para o último teclado que o jogador abriu ou clicou, nunca dentro de campos de texto.
+  const mark = () => { lastKeypad = el; };
+  mark();
+  el.addEventListener("pointerdown", mark);
+  const onKey = ev => {
+    if (!el.isConnected || lastKeypad !== el || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !el.closest(".application")?.contains(active)) return;
+    const { alphabet } = ctx.view;
+    const key = ev.key.length === 1 ? ev.key : null;
+    if (ev.key === "Backspace") { ev.preventDefault(); ctx.send({ op: "back" }); }
+    else if (ev.key === "Enter") { ev.preventDefault(); ctx.send({ op: "submit" }); }
+    else if (key) {
+      const ch = alphabet.find(a => a === key) ?? alphabet.find(a => a.toLowerCase() === key.toLowerCase());
+      if (ch) { ev.preventDefault(); ctx.send({ op: "press", ch }); }
+    }
+  };
+  document.addEventListener("keydown", onKey);
+  draw();
+  return { update(next) { session = next; draw(); }, destroy() { document.removeEventListener("keydown", onKey); el.removeEventListener("pointerdown", mark); if (lastKeypad === el) lastKeypad = null; } };
+};
 
 /* ---------------------------- texto (senha) ---------------------------- */
 function textAnswer(ctx, placeholder) {
@@ -64,6 +93,24 @@ const cipher = (el, ctx) => {
       v.helper.to ? h("div", { class: "ef-helper-row alt" }, [...v.helper.to].map(c => h("span", {}, c))) : null));
   }
   if (v.helper?.runes) parts.push(h("div", { class: "ef-helper-row runes" }, RUNES.map(r => h("span", {}, r))));
+  // Rascunho: o jogador anota "esta letra vira aquela" e vê a mensagem parcialmente decifrada.
+  if (v.method !== "runes") {
+    const notes = {};
+    const letters = [...new Set([...String(v.ciphertext ?? "").toUpperCase()].filter(ch => /[A-Z]/.test(ch)))].sort();
+    const preview = h("div", { class: "ef-cipher-draft-text", notr: true });
+    const refresh = () => {
+      preview.replaceChildren(...[...String(v.ciphertext ?? "")].map(ch => {
+        const up = ch.toUpperCase();
+        if (!/[A-Z]/.test(up)) return document.createTextNode(ch);
+        return h("span", { class: ["ef-draft-ch", notes[up] && "set"], notr: true }, notes[up] ?? "·");
+      }));
+    };
+    const grid = h("div", { class: "ef-cipher-draft-grid" }, letters.map(L => h("label", { class: "ef-draft-cell" },
+      h("span", { notr: true }, L),
+      h("input", { type: "text", maxlength: 1, class: "ef-draft-in", "aria-label": L, oninput: ev => { const x = ev.target.value.toUpperCase().replace(/[^A-Z]/g, ""); ev.target.value = x; if (x) notes[L] = x; else delete notes[L]; refresh(); } }))));
+    refresh();
+    parts.push(h("details", { class: "ef-cipher-draft" }, h("summary", {}, icon("fa-solid fa-pencil"), " Rascunho (só você vê)"), grid, preview));
+  }
   parts.push(textAnswer(ctx, "A mensagem decifrada…"));
   el.replaceChildren(h("div", { class: "ef-cipher" }, parts));
   return { update() {}, destroy() {} };
@@ -122,13 +169,13 @@ const dials = (el, ctx) => {
       const p = pos[i] ?? 0;
       const prev = symbols[(p - 1 + n) % n], cur = symbols[p], next = symbols[(p + 1) % n];
       if (style === "statues") {
-        return h("div", { class: "ef-statue" },
+        return h("div", { class: "ef-statue", onwheel: ev => { ev.preventDefault(); ctx.send({ op: "rotate", i, dir: ev.deltaY > 0 ? 1 : -1 }); } },
           h("div", { class: "ef-statue-face" }, cur),
           h("div", { class: "ef-row tight" },
             btn(icon("fa-solid fa-rotate-left"), () => ctx.send({ op: "rotate", i, dir: -1 })),
             btn(icon("fa-solid fa-rotate-right"), () => ctx.send({ op: "rotate", i, dir: 1 }))));
       }
-      return h("div", { class: "ef-drum" },
+      return h("div", { class: "ef-drum", onwheel: ev => { ev.preventDefault(); ctx.send({ op: "rotate", i, dir: ev.deltaY > 0 ? 1 : -1 }); } },
         btn(icon("fa-solid fa-chevron-up"), () => ctx.send({ op: "rotate", i, dir: -1 }), { class: "ef-drum-btn" }),
         h("div", { class: "ef-drum-window" }, h("span", { class: "ef-drum-side" }, prev), h("span", { class: "ef-drum-cur" }, cur), h("span", { class: "ef-drum-side" }, next)),
         btn(icon("fa-solid fa-chevron-down"), () => ctx.send({ op: "rotate", i, dir: 1 }), { class: "ef-drum-btn" }));
@@ -171,21 +218,66 @@ const switches = simple((ctx, sess) => {
 });
 
 /* ----------------------------- sequência ----------------------------- */
-const sequence = simple((ctx, sess) => {
-  const pressed = sess.state.pressed ?? [];
-  const dots = ctx.view.showProgress
-    ? h("div", { class: "ef-dots" }, Array.from({ length: ctx.view.length }, (_, i) => h("span", { class: ["ef-dot", i < pressed.length && "on"] })))
-    : null;
-  return h("div", { class: "ef-sequence" }, dots,
-    h("div", { class: "ef-seq-buttons" }, ctx.view.symbols.map((sym, i) => btn(sym, () => ctx.send({ op: "press", i }), { class: "ef-seq-btn" }))),
-    h("div", { class: "ef-row" }, btn([icon("fa-solid fa-arrow-rotate-left"), " Recomeçar"], () => ctx.send({ op: "reset" }))));
-});
+const sequence = (el, ctx) => {
+  let session = ctx.session;
+  let shownDemo = session.state.demo?.n ?? 0;
+  let playing = false;
+  const play = order => {
+    playing = true;
+    const buttons = () => [...el.querySelectorAll(".ef-seq-btn")];
+    buttons().forEach(b => { b.disabled = true; });
+    order.forEach((k, step) => {
+      setTimeout(() => {
+        const b = buttons()[k];
+        if (!b) return;
+        b.classList.add("lit");
+        ctx.sfx?.("press");
+        setTimeout(() => b.classList.remove("lit"), 420);
+      }, 300 + step * 600);
+    });
+    setTimeout(() => { playing = false; draw(); }, 300 + order.length * 600 + 200);
+  };
+  const draw = () => {
+    const sess = session;
+    const pressed = sess.state.pressed ?? [];
+    const dots = ctx.view.showProgress
+      ? h("div", { class: "ef-dots" }, Array.from({ length: ctx.view.length }, (_, i) => h("span", { class: ["ef-dot", i < pressed.length && "on"] })))
+      : null;
+    const demo = ctx.view.demo > 0
+      ? btn([icon("fa-solid fa-eye"), " ", t("Ver a sequência ({0})", { 0: sess.state.demosLeft ?? 0 })], () => ctx.send({ op: "peek" }), { disabled: playing || !(sess.state.demosLeft > 0) })
+      : null;
+    el.replaceChildren(h("div", { class: "ef-sequence" }, dots,
+      h("div", { class: "ef-seq-buttons" }, ctx.view.symbols.map((sym, i) => btn(sym, () => ctx.send({ op: "press", i }), { class: "ef-seq-btn", disabled: playing }))),
+      h("div", { class: "ef-row" }, demo, btn([icon("fa-solid fa-arrow-rotate-left"), " Recomeçar"], () => ctx.send({ op: "reset" }), { disabled: playing }))));
+  };
+  draw();
+  return {
+    update(next) {
+      session = next;
+      const d = next.state.demo;
+      if (d?.order && d.n !== shownDemo) { shownDemo = d.n; draw(); play(d.order); return; }
+      if (!playing) draw();
+    },
+    destroy() {}
+  };
+};
 
 /* ------------------------ blocos deslizantes ------------------------ */
-const sliding = simple((ctx, sess) => {
+const sliding = (el, ctx) => {
+  let session = ctx.session;
+  let preview = false;
+  const draw = () => {
+    const board = slidingBoard(ctx, session, preview);
+    const toggle = btn([icon(preview ? "fa-solid fa-eye-slash" : "fa-solid fa-eye"), preview ? " Voltar ao quebra-cabeça" : " Ver como fica pronto"], () => { preview = !preview; draw(); }, { class: "ef-btn-small" });
+    el.replaceChildren(h("div", { class: "ef-sliding-wrap" }, board, h("div", { class: "ef-row" }, toggle)));
+  };
+  draw();
+  return { update(next) { session = next; if (!preview) draw(); }, destroy() {} };
+};
+const slidingBoard = (ctx, sess, preview) => {
   const n = ctx.view.size;
-  const tiles = sess.state.tiles ?? [];
-  return h("div", { class: "ef-sliding", style: { gridTemplateColumns: `repeat(${n}, 1fr)` } },
+  const tiles = preview ? [...Array.from({ length: n * n - 1 }, (_, i) => i + 1), 0] : (sess.state.tiles ?? []);
+  return h("div", { class: ["ef-sliding", preview && "preview"], style: { gridTemplateColumns: `repeat(${n}, 1fr)` } },
     tiles.map((t, i) => {
       if (t === 0) return h("div", { class: "ef-tile empty" });
       const style = {};
@@ -193,9 +285,9 @@ const sliding = simple((ctx, sess) => {
         const r = Math.floor((t - 1) / n), c = (t - 1) % n;
         Object.assign(style, { backgroundImage: `url("${encodeURI(ctx.view.image)}")`, backgroundSize: `${n * 100}% ${n * 100}%`, backgroundPosition: `${(c / (n - 1)) * 100}% ${(r / (n - 1)) * 100}%` });
       }
-      return h("button", { type: "button", class: ["ef-tile", ctx.view.image && "img"], style, onclick: ev => { ev.preventDefault(); ctx.send({ op: "move", i }); } }, ctx.view.image ? "" : String(t));
+      return h("button", { type: "button", class: ["ef-tile", ctx.view.image && "img"], style, disabled: preview, onclick: ev => { ev.preventDefault(); ctx.send({ op: "move", i }); } }, ctx.view.image ? "" : String(t));
     }));
-});
+};
 
 /* --------------------------- ordenar peças --------------------------- */
 const arrange = (el, ctx) => {
@@ -271,8 +363,8 @@ const scales = simple((ctx, sess) => {
       h("div", { class: "ef-scale-beam", style: { transform: `rotate(${tilt}deg)` } }, h("span", { class: "ef-pan left" }), h("span", { class: "ef-pan right" })),
       h("div", { class: "ef-scale-post" })),
     h("div", { class: "ef-scale-info" },
-      showTotal ? h("span", {}, `Na balança: ${total} ${unit}`) : null,
-      target !== null ? h("span", {}, `Alvo: ${target} ${unit}`) : null),
+      showTotal ? h("span", {}, t("Na balança: {0} {1}", { 0: total, 1: unit })) : null,
+      target !== null ? h("span", {}, t("Alvo: {0} {1}", { 0: target, 1: unit })) : null),
     h("div", { class: "ef-weights" }, items.map((it, i) =>
       btn([it.label, it.w !== null ? h("small", {}, ` (${it.w} ${unit})`) : null], () => ctx.send({ op: "toggle", i }), { class: ["ef-weight", on[i] && "on"] }))));
 });
@@ -395,7 +487,7 @@ const dust = (el, ctx) => {
   const drawAll = () => {
     for (let i = 0; i < cols * rows; i++) drawCell(i);
     const done = cleared.filter(b => b === "1").length / (cols * rows) * 100;
-    pct.textContent = `${Math.floor(done)}% limpo (precisa de ${threshold}%)`;
+    pct.textContent = t("{0}% limpo (precisa de {1}%)", { 0: Math.floor(done), 1: threshold });
   };
   const wipeAt = ev => {
     const rect = canvas.getBoundingClientRect();
@@ -467,15 +559,122 @@ const runematch = simple((ctx, sess) => {
   const faces = sess.state.faces ?? {};
   const matched = sess.state.matched ?? [];
   const cols = cards <= 8 ? 4 : cards <= 12 ? 4 : 6;
-  return h("div", { class: "ef-memory", style: { gridTemplateColumns: `repeat(${cols}, 1fr)` } }, Array.from({ length: cards }, (_, i) => {
+  const grid = h("div", { class: ["ef-memory", sess.state.peeking && "peeking"], style: { gridTemplateColumns: `repeat(${cols}, 1fr)` } }, Array.from({ length: cards }, (_, i) => {
     const face = faces[i];
-    return h("button", { type: "button", class: ["ef-card", face !== undefined && "up", matched[i] && "matched"], disabled: !!matched[i], onclick: ev => { ev.preventDefault(); ctx.send({ op: "flip", i }); } },
-      h("span", {}, face !== undefined ? face : "✦"));
+    return h("button", { type: "button", class: ["ef-card", face !== undefined && "up", matched[i] && "matched"], disabled: !!matched[i] || sess.state.peeking, onclick: ev => { ev.preventDefault(); ctx.send({ op: "flip", i }); } },
+      h("span", { notr: true }, face !== undefined ? face : "✦"));
   }));
+  if (!ctx.view.peeks) return grid;
+  return h("div", { class: "ef-memory-wrap" }, grid,
+    h("div", { class: "ef-row" }, btn([icon("fa-solid fa-eye"), " ", t("Espiar todas ({0})", { 0: sess.state.peeksLeft ?? 0 })], () => ctx.send({ op: "peek" }), { disabled: !(sess.state.peeksLeft > 0) || sess.state.peeking || (sess.state.up ?? []).length > 0 })));
 });
+
+/* ------------------------- gazua giratória (v1.4) ------------------------- */
+const BONUS_LABEL = { dex: "Destreza", thief: "Ferramentas de Ladrão", slt: "Prestidigitação", drunk: "Embriaguez" };
+const lockRotate = (el, ctx) => {
+  const { stages } = ctx.view;
+  let session = ctx.session;
+  let angle = 90;           // 0 = esquerda, 180 = direita
+  let busy = false;
+  let lastSeen = session.state.last?.n ?? 0;
+  const size = 260, c = size / 2, R = 104;
+  const rad = a => Math.PI - (a * Math.PI / 180); // 0° → esquerda, 180° → direita (semicírculo de cima)
+  const cyl = s("g", { class: "ef-rot-cyl" },
+    s("circle", { cx: c, cy: c, r: 70, class: "ef-rot-cyl-face" }),
+    s("rect", { x: c - 6, y: c - 30, width: 12, height: 44, rx: 6, class: "ef-rot-keyhole" }),
+    s("circle", { cx: c, cy: c - 30, r: 12, class: "ef-rot-keyhole" }));
+  const pickLine = s("line", { x1: c, y1: c, x2: c, y2: c - R, class: "ef-rot-pick" });
+  const pickTip = s("circle", { cx: c, cy: c - R, r: 5, class: "ef-rot-pick-tip" });
+  const pickG = s("g", { class: "ef-rot-pick-g" }, pickLine, pickTip);
+  const arcs = [];
+  for (let a = 0; a <= 180; a += 15) {
+    const x1 = c + Math.cos(rad(a)) * (R + 8), y1 = c - Math.sin(rad(a)) * (R + 8);
+    const x2 = c + Math.cos(rad(a)) * (R + 16), y2 = c - Math.sin(rad(a)) * (R + 16);
+    arcs.push(s("line", { x1, y1, x2, y2, class: "ef-rot-tick" }));
+  }
+  const svg = s("svg", { viewBox: `0 0 ${size} ${size * 0.78}`, class: "ef-rot-svg", tabindex: "0" },
+    s("circle", { cx: c, cy: c, r: R + 20, class: "ef-rot-plate" }), ...arcs, cyl, pickG);
+  const stagesEl = h("div", { class: "ef-rot-stages" });
+  const healthBar = h("div", { class: "ef-rot-health-fill" });
+  const health = h("div", { class: "ef-rot-health", title: "Resistência da gazua" }, healthBar);
+  const info = h("p", { class: "ef-muted ef-rot-info" });
+  const feedback = h("p", { class: "ef-rot-feedback" });
+  const bonus = (ctx.perUser?.bonus ?? []).map(b => h("span", { class: ["ef-badge", b.key === "drunk" ? "bad" : "ok"] }, BONUS_LABEL[b.key] ?? b.key, ` ${b.key === "drunk" ? "−" : "+"}${Math.abs(b.value)}`));
+
+  const placePick = () => {
+    const x = c + Math.cos(rad(angle)) * R, y = c - Math.sin(rad(angle)) * R;
+    pickLine.setAttribute("x2", x); pickLine.setAttribute("y2", y);
+    pickTip.setAttribute("cx", x); pickTip.setAttribute("cy", y);
+  };
+  const setAngleFromEvent = ev => {
+    const box = svg.getBoundingClientRect();
+    if (!box.width) return;
+    const x = (ev.clientX - box.left) / box.width * size - c;
+    const y = c - (ev.clientY - box.top) / box.width * size;
+    let a = Math.atan2(Math.max(0, y), x) * 180 / Math.PI; // 0..180, 0 = direita
+    angle = Math.max(0, Math.min(180, 180 - a));
+    placePick();
+  };
+  const rotateCyl = (deg, ms = 350) => { cyl.style.transition = `transform ${ms}ms ease-out`; cyl.style.transform = `rotate(${deg}deg)`; };
+  const tryTurn = async () => {
+    if (busy || session.solved || session.lockedOut) return;
+    busy = true;
+    svg.classList.add("tension");
+    const res = await ctx.send({ op: "turn", angle: Math.round(angle) });
+    if (!res) { busy = false; svg.classList.remove("tension"); }
+  };
+  const animateResult = last => {
+    const turn = Number(last.turn) || 0;
+    rotateCyl(turn * 90, 380);
+    if (turn >= 1) {
+      feedback.textContent = t(session.solved ? "A fechadura abriu!" : "Um cilindro girou. Há outro por trás.");
+      feedback.className = "ef-rot-feedback ok";
+      setTimeout(() => { if (!session.solved) rotateCyl(0, 250); busy = false; svg.classList.remove("tension"); }, 700);
+      return;
+    }
+    svg.classList.add("strain");
+    feedback.textContent = last.broke ? t("A gazua quebrou!") : t("O cilindro girou {0}% e travou. A gazua perdeu {1} de resistência.", { 0: Math.round(turn * 100), 1: last.damage ?? 0 });
+    feedback.className = `ef-rot-feedback ${last.broke ? "bad" : "warn"}`;
+    if (last.broke) ctx.sfx?.("crack");
+    setTimeout(() => { svg.classList.remove("strain", "tension"); rotateCyl(0, 300); busy = false; }, 650);
+  };
+  const layout = () => {
+    const st = session.state;
+    stagesEl.replaceChildren(...Array.from({ length: stages }, (_, i) => h("span", { class: ["ef-pin", i < (st.stage ?? 0) && "set"] })));
+    healthBar.style.width = `${Math.max(0, Math.min(100, st.health ?? 100))}%`;
+    healthBar.classList.toggle("low", (st.health ?? 100) <= 35);
+    info.textContent = t("Gazuas quebradas: {0}. Mova o mouse sobre a fechadura para posicionar a gazua; clique (ou Espaço) para girar. Setas ajustam com precisão.", { 0: st.broken ?? 0 });
+  };
+  svg.addEventListener("pointermove", ev => { if (!busy) setAngleFromEvent(ev); });
+  svg.addEventListener("pointerdown", ev => { ev.preventDefault(); svg.focus(); setAngleFromEvent(ev); tryTurn(); });
+  svg.addEventListener("keydown", ev => {
+    if (["ArrowLeft", "a", "A"].includes(ev.key)) { angle = Math.max(0, angle - (ev.shiftKey ? 5 : 1)); placePick(); ev.preventDefault(); }
+    else if (["ArrowRight", "d", "D"].includes(ev.key)) { angle = Math.min(180, angle + (ev.shiftKey ? 5 : 1)); placePick(); ev.preventDefault(); }
+    else if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); tryTurn(); }
+  });
+  const button = btn([icon("fa-solid fa-rotate-right"), " Girar o cilindro"], () => tryTurn(), { class: "ef-btn-primary" });
+  el.replaceChildren(h("div", { class: "ef-lockrotate" },
+    h("div", { class: "ef-row ef-row-between" }, h("span", { class: "ef-muted" }, "Cilindros"), stagesEl),
+    svg,
+    h("div", { class: "ef-row ef-row-between" }, h("span", { class: "ef-muted" }, "Resistência da gazua"), health),
+    bonus.length ? h("div", { class: "ef-row ef-rot-bonus" }, bonus) : null,
+    h("div", { class: "ef-row" }, button), feedback, info));
+  placePick(); layout();
+  return {
+    update(next) {
+      session = next;
+      layout();
+      const last = next.state.last;
+      if (last && last.n !== lastSeen) { lastSeen = last.n; animateResult(last); }
+      else if (!last) { busy = false; svg.classList.remove("tension"); }
+    },
+    destroy() {}
+  };
+};
 
 /* ------------------------------- gazuas ------------------------------- */
 const lockpick = (el, ctx) => {
+  if (ctx.view.mode === "rotate") return lockRotate(el, ctx);
   const { pins, speed } = ctx.view;
   const windowPct = Math.max(4, Math.min(60, Number(ctx.perUser?.window) || 14));
   let session = ctx.session;
@@ -502,7 +701,7 @@ const lockpick = (el, ctx) => {
     zoneEl.style.width = `${windowPct}%`;
     const set = session.state.set ?? 0;
     pinsEl.replaceChildren(...Array.from({ length: pins }, (_, i) => h("span", { class: ["ef-pin", i < set && "set"] })));
-    info.textContent = `Janela de acerto: ${Math.round(windowPct)}%. Gazuas quebradas: ${session.state.broken ?? 0}.`;
+    info.textContent = t("Janela de acerto: {0}%. Gazuas quebradas: {1}.", { 0: Math.round(windowPct), 1: session.state.broken ?? 0 });
   };
   const frame = now => {
     const dt = Math.min(64, now - last); last = now;
@@ -521,4 +720,4 @@ const lockpick = (el, ctx) => {
   };
 };
 
-export const RENDERERS = { keypad, password, choice, cipher, dials, switches, sequence, sliding, arrange, lasers, scales, pipes, latin, seal, dust, trace, runematch, lockpick, ...TECH_RENDERERS };
+export const RENDERERS = { keypad, password, choice, cipher, dials, switches, sequence, sliding, arrange, lasers, scales, pipes, latin, seal, dust, trace, runematch, lockpick, ...TECH_RENDERERS, ...EXTRA_RENDERERS };

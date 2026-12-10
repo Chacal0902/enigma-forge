@@ -415,3 +415,166 @@ body.ef-compact .enigma-forge .ef-prompt { padding: 4px 8px; }
 .enigma-forge .ef-board.ef-drunk-3 { animation: ef-sway 2.2s ease-in-out infinite; filter: blur(1.2px) hue-rotate(20deg); }
 @keyframes ef-sway { 0%, 100% { transform: rotate(0) translateX(0); } 25% { transform: rotate(-.8deg) translateX(-3px); } 75% { transform: rotate(.8deg) translateX(3px); } }
 .enigma-forge .ef-drunk-badge { border-color: #d9a441; color: #d9a441; }
+
+/* ---------------- v1.3: biblioteca de enigmas ---------------- */
+.enigma-forge .ef-library { display: flex; flex-direction: column; gap: 10px; padding: 10px; color: var(--ef-text); }
+.enigma-forge .ef-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.enigma-forge .ef-chip { background: var(--ef-panel-2); color: var(--ef-text); border: 1px solid var(--ef-line); border-radius: 14px; padding: 3px 12px; font-size: 13px; cursor: pointer; width: auto; line-height: 1.6; }
+.enigma-forge .ef-chip:hover { border-color: var(--ef-brass); }
+.enigma-forge .ef-chip.active { background: var(--ef-brass); color: var(--ef-primary-text, var(--ef-bg)); border-color: var(--ef-brass-2); }
+.enigma-forge .ef-library .ef-toolbar select { width: auto; }
+.enigma-forge .ef-lib-filter { flex: 1 1 160px; min-width: 120px; }
+.enigma-forge .ef-lib-count { margin: 0; }
+.enigma-forge .ef-lib-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.enigma-forge .ef-lib-card { display: flex; flex-direction: column; gap: 6px; background: var(--ef-panel); border: 1px solid var(--ef-line); border-left: 4px solid var(--ef-brass); border-radius: var(--ef-radius); padding: 10px; }
+.enigma-forge .ef-lib-card.ef-diff-easy { border-left-color: var(--ef-ok); }
+.enigma-forge .ef-lib-card.ef-diff-hard { border-left-color: var(--ef-bad); }
+.enigma-forge .ef-lib-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.enigma-forge .ef-lib-head strong { font-size: 15px; margin-right: auto; }
+.enigma-forge .ef-lib-head .ef-badge { font-size: 11px; padding: 1px 8px; }
+.enigma-forge .ef-lib-body { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.enigma-forge .ef-lib-prompt { color: var(--ef-text); opacity: .9; }
+.enigma-forge .ef-lib-meta { font-size: 12px; }
+.enigma-forge .ef-lib-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: auto; }
+
+/* ---------------- v1.4 ---------------- */
+/* Barra de rolagem: o Foundry corta o conteúdo das janelas ApplicationV2 por padrão. */
+.enigma-forge.ef-library-app .window-content,
+.enigma-forge.ef-puzzle-app .window-content,
+.enigma-forge.ef-distribute-app .window-content { overflow-y: auto !important; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--ef-brass) var(--ef-deep); min-height: 0; }
+.enigma-forge.ef-library-app .ef-library { min-height: min-content; }
+/* terminal com linha de comando */
+.enigma-forge .ef-term-right { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.enigma-forge .ef-term-right .ef-term-log { flex: 1; min-height: 140px; }
+.enigma-forge .ef-term-cmd { display: flex; align-items: center; gap: 6px; background: var(--ef-deep); border: 1px solid var(--ef-brass); border-radius: var(--ef-radius); padding: 3px 6px; box-shadow: 0 0 6px var(--ef-arcane-glow) inset; }
+.enigma-forge .ef-term-prompt { color: var(--ef-brass); font-weight: bold; }
+.enigma-forge input.ef-term-input { flex: 1; min-width: 0; background: transparent; border: none; color: var(--ef-brass-2); font-family: var(--ef-font-mono); font-size: 14px; letter-spacing: 1px; text-transform: uppercase; caret-color: var(--ef-brass-2); box-shadow: none; outline: none; height: auto; padding: 2px 0; }
+.enigma-forge input.ef-term-input::placeholder { text-transform: none; color: var(--ef-muted); letter-spacing: 0; }
+.enigma-forge .ef-term-cmd .ef-btn { width: auto; flex: 0 0 auto; }
+.enigma-forge .ef-term-static { cursor: default; }
+.enigma-forge .ef-term-gone { color: var(--ef-dim); letter-spacing: 1px; margin: 0 2px; }
+.enigma-forge .ef-term-echo { color: var(--ef-brass-2); }
+.enigma-forge .ef-term-tools { display: flex; gap: 6px; }
+@media (max-width: 640px) { .enigma-forge .ef-term-body { grid-template-columns: 1fr; } }
+/* gazua giratória */
+.enigma-forge .ef-lockrotate { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.enigma-forge .ef-lockrotate > .ef-row { width: min(100%, 360px); }
+.enigma-forge .ef-rot-svg { width: min(100%, 340px); cursor: crosshair; touch-action: none; outline: none; }
+.enigma-forge .ef-rot-svg:focus-visible { filter: drop-shadow(0 0 4px var(--ef-arcane-glow)); }
+.enigma-forge .ef-rot-plate { fill: var(--ef-deep); stroke: var(--ef-brass); stroke-width: 3; }
+.enigma-forge .ef-rot-tick { stroke: var(--ef-line); stroke-width: 2; }
+.enigma-forge .ef-rot-cyl { transform-origin: 130px 130px; transform-box: view-box; }
+.enigma-forge .ef-rot-cyl-face { fill: var(--ef-panel-2); stroke: var(--ef-brass-2); stroke-width: 4; }
+.enigma-forge .ef-rot-keyhole { fill: var(--ef-bg); }
+.enigma-forge .ef-rot-pick { stroke: var(--ef-text); stroke-width: 4; stroke-linecap: round; }
+.enigma-forge .ef-rot-pick-tip { fill: var(--ef-brass-2); }
+.enigma-forge .ef-rot-svg.tension .ef-rot-pick { stroke: var(--ef-brass-2); }
+.enigma-forge .ef-rot-svg.strain .ef-rot-pick-g { animation: ef-pick-shake .12s linear 4; transform-origin: 130px 130px; transform-box: view-box; }
+@keyframes ef-pick-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+.enigma-forge .ef-rot-health { width: 180px; height: 10px; background: var(--ef-deep); border: 1px solid var(--ef-line); border-radius: 5px; overflow: hidden; }
+.enigma-forge .ef-rot-health-fill { height: 100%; background: var(--ef-ok); transition: width .3s; }
+.enigma-forge .ef-rot-health-fill.low { background: var(--ef-bad); }
+.enigma-forge .ef-rot-stages { display: flex; gap: 6px; }
+.enigma-forge .ef-rot-bonus { flex-wrap: wrap; gap: 4px; justify-content: center; }
+.enigma-forge .ef-rot-feedback { min-height: 1.3em; margin: 0; text-align: center; }
+.enigma-forge .ef-rot-feedback.ok { color: var(--ef-ok); }
+.enigma-forge .ef-rot-feedback.bad { color: var(--ef-bad); }
+.enigma-forge .ef-rot-feedback.warn { color: var(--ef-brass-2); }
+.enigma-forge .ef-rot-info { text-align: center; font-size: 12px; }
+/* labirinto */
+.enigma-forge .ef-maze-wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
+.enigma-forge .ef-maze { display: grid; width: min(100%, 420px); aspect-ratio: 1; background: var(--ef-deep); border: 2px solid var(--ef-brass); border-radius: 4px; outline: none; }
+.enigma-forge .ef-maze:focus-visible { box-shadow: 0 0 8px var(--ef-arcane-glow); }
+.enigma-forge .ef-maze-cell { position: relative; display: flex; align-items: center; justify-content: center; font-size: 15px; border: 2px solid transparent; box-sizing: border-box; }
+.enigma-forge .ef-maze-cell.dark { background: color-mix(in srgb, var(--ef-bg) 70%, black); }
+.enigma-forge .ef-maze:not(.fog) .ef-maze-cell.dark { background: transparent; }
+.enigma-forge .ef-maze-cell.seen { background: var(--ef-panel); }
+.enigma-forge .ef-maze-cell.wn { border-top-color: var(--ef-brass-2); }
+.enigma-forge .ef-maze-cell.we { border-right-color: var(--ef-brass-2); }
+.enigma-forge .ef-maze-cell.ws { border-bottom-color: var(--ef-brass-2); }
+.enigma-forge .ef-maze-cell.ww { border-left-color: var(--ef-brass-2); }
+.enigma-forge .ef-maze-cell.here { background: color-mix(in srgb, var(--ef-arcane) 30%, var(--ef-panel)); color: var(--ef-text); text-shadow: 0 0 6px var(--ef-arcane-glow); }
+.enigma-forge .ef-maze-cell.exit { color: var(--ef-ok); }
+.enigma-forge .ef-maze-cell[class*="bump-"] { animation: ef-glow-bad .5s ease-out; }
+.enigma-forge .ef-maze-side { display: flex; flex-direction: column; gap: 8px; align-items: center; max-width: 200px; }
+.enigma-forge .ef-maze-pad { display: grid; grid-template-columns: repeat(3, 40px); grid-auto-rows: 40px; gap: 4px; }
+.enigma-forge .ef-maze-pad .ef-btn { width: 40px; height: 40px; padding: 0; }
+.enigma-forge .ef-maze-pad-mid { display: flex; align-items: center; justify-content: center; color: var(--ef-muted); }
+/* código das cores */
+.enigma-forge .ef-colorcode { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.enigma-forge .ef-gem { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, white 0 8%, var(--gem) 30%, color-mix(in srgb, var(--gem) 55%, black) 100%); box-shadow: 0 0 4px color-mix(in srgb, var(--gem) 60%, transparent); }
+.enigma-forge .ef-cc-board { display: flex; flex-direction: column; gap: 4px; min-height: 30px; }
+.enigma-forge .ef-cc-row { display: flex; align-items: center; gap: 10px; padding: 3px 8px; background: var(--ef-panel); border: 1px solid var(--ef-line); border-radius: var(--ef-radius); }
+.enigma-forge .ef-cc-n { width: 18px; text-align: right; }
+.enigma-forge .ef-cc-gems { display: flex; gap: 4px; }
+.enigma-forge .ef-cc-fb { display: grid; grid-template-columns: repeat(3, 9px); gap: 2px; }
+.enigma-forge .ef-cc-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--ef-line); }
+.enigma-forge .ef-cc-dot.exact { background: var(--ef-ok); border-color: var(--ef-ok); }
+.enigma-forge .ef-cc-dot.near { border: 2px solid var(--ef-brass-2); }
+.enigma-forge .ef-cc-line { align-items: center; }
+.enigma-forge .ef-cc-current { display: flex; gap: 6px; }
+.enigma-forge .ef-cc-slot { width: 32px; height: 32px; border-radius: 50%; border: 2px dashed var(--ef-line); display: inline-flex; align-items: center; justify-content: center; background: none; padding: 0; }
+.enigma-forge .ef-cc-slot.filled { border-style: solid; border-color: var(--ef-brass); cursor: pointer; }
+.enigma-forge .ef-cc-palette { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.enigma-forge .ef-cc-pick { width: auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 8px; }
+/* torres */
+.enigma-forge .ef-hanoi { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.enigma-forge .ef-hanoi-pegs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: min(100%, 520px); }
+.enigma-forge .ef-hanoi-peg { position: relative; height: 210px; padding: 0; background: var(--ef-deep); border: 1px solid var(--ef-line); border-radius: var(--ef-radius); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: pointer; width: auto; }
+.enigma-forge .ef-hanoi-peg.target { border-color: var(--ef-ok); box-shadow: 0 0 6px color-mix(in srgb, var(--ef-ok) 50%, transparent) inset; }
+.enigma-forge .ef-hanoi-peg.selected { border-color: var(--ef-brass-2); }
+.enigma-forge .ef-hanoi-pole { position: absolute; bottom: 10px; top: 18px; width: 8px; left: calc(50% - 4px); background: var(--ef-line); border-radius: 4px; }
+.enigma-forge .ef-hanoi-stack { position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; gap: 2px; margin-bottom: 10px; }
+.enigma-forge .ef-hanoi-disc { height: 20px; border-radius: 10px; background: linear-gradient(var(--ef-brass-2), var(--ef-brass)); color: var(--ef-bg); font-size: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.4); transition: transform .15s; }
+.enigma-forge .ef-hanoi-disc.lifted { transform: translateY(-14px); box-shadow: 0 0 8px var(--ef-arcane-glow); }
+.enigma-forge .ef-hanoi-disc.d2 { filter: hue-rotate(25deg); } .enigma-forge .ef-hanoi-disc.d3 { filter: hue-rotate(60deg); }
+.enigma-forge .ef-hanoi-disc.d4 { filter: hue-rotate(120deg); } .enigma-forge .ef-hanoi-disc.d5 { filter: hue-rotate(180deg); }
+.enigma-forge .ef-hanoi-disc.d6 { filter: hue-rotate(230deg); } .enigma-forge .ef-hanoi-disc.d7 { filter: hue-rotate(290deg); }
+.enigma-forge .ef-hanoi-base { position: absolute; bottom: 4px; left: 8%; right: 8%; height: 6px; background: var(--ef-line); border-radius: 3px; }
+/* alquimia */
+.enigma-forge .ef-alchemy { display: flex; flex-direction: column; gap: 10px; }
+.enigma-forge .ef-alc-cauldron { display: flex; gap: 12px; align-items: center; background: var(--ef-deep); border: 1px solid var(--ef-line); border-radius: var(--ef-radius); padding: 10px; }
+.enigma-forge .ef-alc-pot { font-size: 40px; text-shadow: 0 0 10px var(--ef-arcane-glow); }
+.enigma-forge .ef-alc-bars { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.enigma-forge .ef-alc-bar { display: grid; grid-template-columns: 90px 1fr 60px; gap: 8px; align-items: center; font-size: 13px; }
+.enigma-forge .ef-alc-track { position: relative; height: 12px; background: var(--ef-panel); border: 1px solid var(--ef-line); border-radius: 6px; overflow: hidden; }
+.enigma-forge .ef-alc-zero { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--ef-muted); }
+.enigma-forge .ef-alc-fill { position: absolute; top: 0; bottom: 0; background: var(--ef-arcane); transition: width .25s, left .25s; }
+.enigma-forge .ef-alc-fill.neg { background: var(--ef-bad); }
+.enigma-forge .ef-alc-target { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; background: var(--ef-ok); box-shadow: 0 0 4px var(--ef-ok); }
+.enigma-forge .ef-alc-val { text-align: right; font-family: var(--ef-font-mono); }
+.enigma-forge .ef-alc-val.ok { color: var(--ef-ok); }
+.enigma-forge .ef-alc-doses { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.enigma-forge .ef-alc-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+.enigma-forge .ef-alc-ing { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; height: auto; padding: 6px 8px; }
+.enigma-forge .ef-alc-ing small { color: var(--ef-muted); }
+.enigma-forge .ef-alc-result { margin: 0; min-height: 1.2em; }
+.enigma-forge .ef-alc-result.bad { color: var(--ef-bad); }
+/* melhorias v1.4 */
+.enigma-forge .ef-seq-btn.lit { background: var(--ef-brass-2); color: var(--ef-bg); box-shadow: 0 0 14px var(--ef-arcane-glow); transform: scale(1.06); }
+.enigma-forge .ef-memory-wrap { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.enigma-forge .ef-memory.peeking .ef-card { box-shadow: 0 0 8px var(--ef-arcane-glow); }
+.enigma-forge .ef-sliding-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.enigma-forge .ef-sliding.preview { opacity: .9; outline: 2px dashed var(--ef-ok); outline-offset: 3px; }
+.enigma-forge .ef-kbd-hint { font-size: 11px; margin: 0; text-align: center; }
+.enigma-forge .ef-cipher-draft { border: 1px dashed var(--ef-line); border-radius: var(--ef-radius); padding: 6px 8px; }
+.enigma-forge .ef-cipher-draft summary { cursor: pointer; color: var(--ef-muted); }
+.enigma-forge .ef-cipher-draft-grid { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.enigma-forge .ef-draft-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--ef-font-mono); font-size: 12px; }
+.enigma-forge input.ef-draft-in { width: 24px; height: 24px; text-align: center; padding: 0; font-family: var(--ef-font-mono); text-transform: uppercase; }
+.enigma-forge .ef-cipher-draft-text { font-family: var(--ef-font-mono); letter-spacing: 2px; line-height: 1.6; word-break: break-word; }
+.enigma-forge .ef-draft-ch { color: var(--ef-muted); }
+.enigma-forge .ef-draft-ch.set { color: var(--ef-ok); }
+/* distribuir */
+.enigma-forge .ef-distribute { display: flex; flex-direction: column; gap: 12px; }
+.enigma-forge .ef-dist-section { background: var(--ef-panel); border: 1px solid var(--ef-line); border-radius: var(--ef-radius); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.enigma-forge .ef-dist-section h3 { margin: 0; font-size: 15px; border: none; color: var(--ef-brass-2); }
+.enigma-forge .ef-dist-section p.ef-muted { margin: 0; font-size: 12px; }
+.enigma-forge .ef-user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; }
+.enigma-forge .ef-pick-user { display: flex; align-items: center; gap: 4px; padding: 2px 6px; background: var(--ef-panel-2); border-radius: var(--ef-radius); cursor: pointer; }
+.enigma-forge .ef-pick-user.offline { opacity: .7; }
+.enigma-forge .ef-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.enigma-forge .ef-dist-section .ef-row label { display: flex; align-items: center; gap: 4px; }
+canvas.ef-over-object, #board.ef-over-object { cursor: pointer !important; }
+.ef-item-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; margin-bottom: 6px; background: var(--ef-panel, #26231f); border: 1px solid var(--ef-brass, #b08d57); border-radius: 6px; color: var(--ef-text, #eee); }
+.ef-item-banner .ef-btn { width: auto; flex: 0 0 auto; }

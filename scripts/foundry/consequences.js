@@ -7,6 +7,7 @@ import { MODULE_ID, log, notify, compat } from "../constants.js";
 import { resolveActor } from "./dnd5e.js";
 import { unlockDocument, relockDocument } from "./locks.js";
 import { escapeHTML } from "../logic/util.js";
+import { t as tr } from "../i18n.js";
 
 let hooks = { emit: null, reset: null };
 export function configureConsequences(h) { hooks = { ...hooks, ...h }; }
@@ -21,7 +22,7 @@ export async function runConsequences(def, event, ctx = {}) {
         await HANDLERS[c.kind]?.(c, def, ctx);
       } catch (err) {
         log.error(`Consequência ${c.kind} (${EVENT_LABEL[event]}) falhou`, err);
-        notify("warn", `A consequência “${c.kind}” do puzzle “${def.name}” falhou: ${err.message}`);
+        notify("warn", tr("A consequência “{0}” do puzzle “{1}” falhou: {2}", { 0: c.kind, 1: def.name, 2: err.message }));
       }
     };
     if (c.delay > 0) setTimeout(run, c.delay);

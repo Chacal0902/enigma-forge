@@ -8,6 +8,7 @@
 import { MODULE_ID, log } from "../constants.js";
 import { THEMES, FONTS, themesCSS } from "./themes.js";
 import { SFX_KITS, configureSfx } from "./sfx.js";
+import { t } from "../i18n.js";
 
 export const UI_DEFAULTS = {
   // aparência
@@ -181,14 +182,14 @@ export function registerInterfaceSettings(InterfaceApp) {
     onChange: () => applyInterface()
   });
   game.settings.register(MODULE_ID, "sfxQuick", {
-    name: "Efeitos sonoros dos enigmas",
-    hint: "Liga ou desliga os sons só para você. Volume, kit de sons e o resto ficam em “Personalizar interface”.",
+    name: t("Efeitos sonoros dos enigmas"),
+    hint: t("Liga ou desliga os sons só para você. Volume, kit de sons e o resto ficam em “Personalizar interface”."),
     scope: "client", config: true, type: Boolean, default: true
   });
   game.settings.registerMenu(MODULE_ID, "interface", {
-    name: "Personalizar interface",
-    label: "Temas, sons e janelas",
-    hint: "Escolha o tema visual, cores, fonte, tamanho, sons e o comportamento das janelas da Forja de Enigmas.",
+    name: t("Personalizar interface"),
+    label: t("Temas, sons e janelas"),
+    hint: t("Escolha o tema visual, cores, fonte, tamanho, sons e o comportamento das janelas da Forja de Enigmas."),
     icon: "fa-solid fa-palette",
     type: InterfaceApp,
     restricted: false

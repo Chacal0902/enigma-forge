@@ -9,10 +9,13 @@ import { store } from "../foundry/store.js";
 import { rpc } from "../foundry/socket.js";
 import { lockDocument, removeLock, relockDocument } from "../foundry/locks.js";
 import { EditorApp } from "./editor-app.js";
+import { LibraryApp } from "./library-app.js";
+import { DistributeApp } from "./distribute-app.js";
 import { openPuzzle } from "./puzzle-app.js";
 import { h, icon } from "./dom.js";
 import { prefs } from "./interface.js";
 import { playSfx } from "./sfx.js";
+import { t as tr } from "../i18n.js";
 
 const { ApplicationV2 } = foundry.applications.api;
 
@@ -22,7 +25,7 @@ export function newDraft(typeId) {
   return {
     id: foundry.utils.randomID(12),
     type: typeId,
-    name: type.label,
+    name: tr(type.label),
     title: "",
     theme: type.theme ?? "",
     prompt: "",
@@ -42,7 +45,7 @@ function docLabel(uuid) {
   try {
     const d = fromUuidSync(uuid, { strict: false });
     if (!d) return { text: `${uuid} (não encontrado)`, missing: true };
-    const kind = { Wall: "Porta", Item: "Item", Actor: "Actor", Token: "Token", JournalEntry: "Journal", JournalEntryPage: "Página" }[d.documentName] ?? d.documentName;
+    const kind = tr({ Wall: "Porta", Item: "Item", Actor: "Actor", Token: "Token", JournalEntry: "Journal", JournalEntryPage: "Página" }[d.documentName] ?? d.documentName);
     const name = d.name ?? (d.documentName === "Wall" ? `${d.parent?.name ?? "cena"}` : d.id);
     return { text: `${kind}: ${name}` };
   } catch {
@@ -74,6 +77,8 @@ export class ManagerApp extends ApplicationV2 {
     this.expanded = new Set();
   }
 
+  get title() { return tr("Forja de Enigmas"); }
+
   async _renderHTML() {
     const defs = store.listDefinitions();
     const root = h("div", { class: "ef-manager" });
@@ -86,6 +91,7 @@ export class ManagerApp extends ApplicationV2 {
     root.append(h("div", { class: "ef-toolbar" },
       typeSelect,
       h("button", { type: "button", class: "ef-btn ef-btn-primary", dataset: { act: "create" } }, icon("fa-solid fa-plus"), " Novo enigma"),
+      h("button", { type: "button", class: "ef-btn", dataset: { act: "library" }, title: "Biblioteca de enigmas prontos" }, icon("fa-solid fa-book-atlas"), " Biblioteca"),
       h("span", { class: "ef-spacer" }),
       h("button", { type: "button", class: "ef-btn", dataset: { act: "import" }, title: "Importar JSON" }, icon("fa-solid fa-file-import")),
       h("button", { type: "button", class: "ef-btn", dataset: { act: "export-all" }, title: "Exportar todos" }, icon("fa-solid fa-file-export")),
@@ -95,6 +101,7 @@ export class ManagerApp extends ApplicationV2 {
     const visible = defs.filter(d => !this.filter || String(d.name).toLowerCase().includes(this.filter.toLowerCase()));
     if (!visible.length) {
       root.append(h("p", { class: "ef-empty" }, defs.length ? "Nenhum enigma com esse nome." : "Nenhum enigma ainda. Escolha um tipo e clique em “Novo enigma”."));
+      if (!defs.length) root.append(h("p", { class: "ef-empty" }, h("button", { type: "button", class: "ef-btn ef-btn-primary", dataset: { act: "library" } }, icon("fa-solid fa-book-atlas"), " Abrir a biblioteca")));
     }
     const list = h("ul", { class: "ef-puzzle-list" });
     for (const d of visible) {
@@ -107,9 +114,11 @@ export class ManagerApp extends ApplicationV2 {
           h("span", { class: "ef-puzzle-name" }, d.name),
           h("span", { class: "ef-muted" }, type?.label ?? `tipo desconhecido (${d.type})`),
           d.targets?.length ? h("span", { class: "ef-badge" }, icon("fa-solid fa-lock"), ` ${d.targets.length}`) : null,
+          d.access?.mode === "users" ? h("span", { class: "ef-badge", title: "Só jogadores escolhidos podem abrir" }, icon("fa-solid fa-user-lock"), ` ${d.access.users.length}`) : null,
           h("span", { class: "ef-spacer" }),
           this._b("fa-solid fa-play", "Abrir / testar", "open", d.id),
           this._b("fa-solid fa-users", "Mostrar aos jogadores", "show", d.id),
+          this._b("fa-solid fa-share-nodes", "Distribuir (jogadores escolhidos, item, objeto na cena)", "distribute", d.id),
           this._b("fa-solid fa-pen", "Editar", "edit", d.id),
           this._b("fa-solid fa-arrow-rotate-left", "Reiniciar progresso", "reset", d.id),
           this._b("fa-solid fa-copy", "Duplicar", "duplicate", d.id),
@@ -193,7 +202,7 @@ export class ManagerApp extends ApplicationV2 {
     if (!uuid) return notify("warn", "Arraste um item, actor, journal ou página.");
     try {
       const doc = await lockDocument(uuid, row.dataset.id);
-      notify("info", `${doc.name ?? "Documento"} trancado.`);
+      notify("info", tr("{0} trancado.", { 0: doc.name ?? tr("Documento") }));
       this.expanded.add(row.dataset.id);
       this.render();
     } catch (err) {
@@ -220,7 +229,7 @@ export class ManagerApp extends ApplicationV2 {
         case "show": await rpc.request("gm.show", { puzzleId: id }); return notify("info", "Enigma aberto para os jogadores.");
         case "edit": { const d = store.getDefinition(id); if (d) EditorApp.openFor(d); return; }
         case "reset": {
-          const ok = await compat.DialogV2.confirm({ window: { title: "Reiniciar progresso" }, content: "<p>Apagar o progresso, as tentativas e as pistas reveladas deste enigma? As fechaduras já abertas continuam abertas.</p>" });
+          const ok = await compat.DialogV2.confirm({ window: { title: tr("Reiniciar progresso") }, content: tr("<p>Apagar o progresso, as tentativas e as pistas reveladas deste enigma? As fechaduras já abertas continuam abertas.</p>") });
           if (ok) { await rpc.request("gm.reset", { puzzleId: id }); notify("info", "Progresso reiniciado."); this.render(); }
           return;
         }
@@ -236,7 +245,7 @@ export class ManagerApp extends ApplicationV2 {
         }
         case "delete": {
           const d = store.getDefinition(id);
-          const ok = await compat.DialogV2.confirm({ window: { title: "Apagar enigma" }, content: `<p>Apagar <strong>${foundry.utils.escapeHTML?.(d?.name ?? id) ?? id}</strong>? As fechaduras ligadas a ele serão removidas.</p>` });
+          const ok = await compat.DialogV2.confirm({ window: { title: tr("Apagar enigma") }, content: tr("<p>Apagar <strong>{0}</strong>? As fechaduras ligadas a ele serão removidas.</p>", { 0: foundry.utils.escapeHTML?.(d?.name ?? id) ?? id }) });
           if (!ok) return;
           for (const uuid of d?.targets ?? []) { try { await removeLock(uuid); } catch (err) { log.warn(err); } }
           await store.deleteDefinition(id);
@@ -249,7 +258,7 @@ export class ManagerApp extends ApplicationV2 {
           const doors = walls.filter(w => w.document.door > 0);
           if (!doors.length) return notify("warn", "Selecione uma ou mais portas na camada de paredes primeiro.");
           for (const w of doors) await lockDocument(w.document.uuid, id);
-          notify("info", `${doors.length} porta(s) trancada(s).`);
+          notify("info", tr("{0} porta(s) trancada(s).", { 0: doors.length }));
           this.expanded.add(id);
           return this.render();
         }
@@ -259,7 +268,7 @@ export class ManagerApp extends ApplicationV2 {
           const d = store.getDefinition(id);
           const text = `@Enigma[${id}]{${d?.title || d?.name || "Enigma"}}`;
           await game.clipboard?.copyPlainText?.(text) ?? navigator.clipboard?.writeText(text);
-          return notify("info", `Copiado: ${text}`);
+          return notify("info", tr("Copiado: {0}", { 0: text }));
         }
         case "export": {
           const d = store.getDefinition(id);
@@ -268,6 +277,8 @@ export class ManagerApp extends ApplicationV2 {
         case "export-all": return compat.saveDataToFile(JSON.stringify(store.listDefinitions(), null, 2), "application/json", "forja-de-enigmas.json");
         case "import": return this._import();
         case "interface": return globalThis.EnigmaForge?.interface?.();
+        case "library": return LibraryApp.show();
+        case "distribute": return DistributeApp.open(id);
       }
     } catch (err) {
       log.error(`Ação ${act}`, err);
@@ -276,12 +287,12 @@ export class ManagerApp extends ApplicationV2 {
   }
 
   async _import() {
-    const content = `<p>Cole o JSON exportado (um enigma ou uma lista).</p><textarea name="json" rows="12" style="width:100%;font-family:monospace"></textarea>
-      <label><input type="checkbox" name="newIds" checked> Criar com novos IDs (evita sobrescrever)</label>`;
+    const content = `<p>${tr("Cole o JSON exportado (um enigma ou uma lista).")}</p><textarea name="json" rows="12" style="width:100%;font-family:monospace"></textarea>
+      <label><input type="checkbox" name="newIds" checked> ${tr("Criar com novos IDs (evita sobrescrever)")}</label>`;
     const result = await compat.DialogV2.prompt({
-      window: { title: "Importar enigmas" },
+      window: { title: tr("Importar enigmas") },
       content,
-      ok: { label: "Importar", callback: (event, button) => ({ json: button.form.elements.json.value, newIds: button.form.elements.newIds.checked }) },
+      ok: { label: tr("Importar"), callback: (event, button) => ({ json: button.form.elements.json.value, newIds: button.form.elements.newIds.checked }) },
       rejectClose: false
     });
     if (!result?.json) return;
@@ -290,7 +301,7 @@ export class ManagerApp extends ApplicationV2 {
       const parsed = JSON.parse(result.json);
       list = Array.isArray(parsed) ? parsed : [parsed];
     } catch (err) {
-      return notify("error", `JSON inválido: ${err.message}`);
+      return notify("error", tr("JSON inválido: {0}", { 0: err.message }));
     }
     let ok = 0;
     const problems = [];
@@ -305,7 +316,7 @@ export class ManagerApp extends ApplicationV2 {
         problems.push(`${raw?.name ?? "?"}: ${err instanceof ValidationError ? err.messages.join("; ") : err.message}`);
       }
     }
-    notify(problems.length ? "warn" : "info", `${ok} enigma(s) importado(s).${problems.length ? ` Falharam: ${problems.join(" | ")}` : ""}`);
+    notify(problems.length ? "warn" : "info", tr("{0} enigma(s) importado(s).{1}", { 0: ok, 1: problems.length ? tr(" Falharam: {0}", { 0: problems.join(" | ") }) : "" }));
     this.render();
   }
 }

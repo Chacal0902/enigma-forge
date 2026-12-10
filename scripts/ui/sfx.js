@@ -42,7 +42,8 @@ const OP_SOUND = {
   press: "press", back: "click", clear: "click", submit: "click", reset: "click",
   toggle: "toggle", rotate: "rotate", move: "slide", swap: "swap", set: "select",
   touch: "select", pin: "pick", lift: "pick", hit: "crack", wipe: "scratch", flip: "flip",
-  guess: "press", scrub: "glitch", tune: "rotate", capture: "pick"
+  guess: "press", scrub: "glitch", tune: "rotate", capture: "pick",
+  type: "press", turn: "rotate", step: "slide", peg: "select", shift: "slide", add: "select", pour: "slide", undo: "click", code: "press", peek: "flip"
 };
 export function soundForOp(op) { return OP_SOUND[op] ?? "click"; }
 
